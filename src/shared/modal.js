@@ -179,7 +179,7 @@ export class AxiomModal extends BaseComponent {
 
       <dialog part="dialog" aria-labelledby="${this._titleId}" aria-modal="true" tabindex="-1">
         <header>
-          <h2 id="${this._titleId}">${this.title}</h2>
+          <h2 id="${this._titleId}"></h2>
           <!-- Native close button still works but we intercept the event -->
           <button class="close-btn" aria-label="Close">&times;</button>
         </header>
@@ -194,7 +194,21 @@ export class AxiomModal extends BaseComponent {
       </dialog>
     `;
 
+    // Title is text, never markup
+    this.shadowRoot.getElementById(this._titleId).textContent = this.title;
+
     this._dialog = this.shadowRoot.querySelector('dialog');
+
+    // While it fades the slotted buttons still take the keyboard, so Enter could confirm what was
+    // just cancelled. `submit` too: a form without a submit button submits on Enter with no click.
+    // Registered before the backdrop handler: same target, same phase.
+    for (const type of ['click', 'submit']) {
+      this._dialog.addEventListener(type, (e) => {
+        if (!this._isClosing) return;
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      }, true);
+    }
 
     // Backdrop click-to-close handler
     this._dialog.addEventListener('click', (e) => {
@@ -281,6 +295,14 @@ export class AxiomModal extends BaseComponent {
       // collapses under reduced motion and tracks future retunes.
       setTimeout(cleanup, motionMs('--duration-base', 300));
     }
+  }
+
+  /**
+   * True from close() until the `close` event: the dialog is fading out and its
+   * slotted buttons still take the keyboard (pointer-events only stops a mouse).
+   */
+  get closing() {
+    return this._isClosing === true;
   }
 
   /**

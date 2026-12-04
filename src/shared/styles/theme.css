@@ -643,6 +643,14 @@ textarea:focus {
   outline: none;
 }
 
+/* A focused frame has no ring of its own, and the page behind it cannot draw one inside it:
+   without this, focus vanishes for the Tab stop before the frame's first control. The
+   walker sets the attribute (:focus and :focus-within on a frame differ by engine). */
+iframe[data-ax-focus] {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 input::placeholder,
 textarea::placeholder {
   color: var(--input-placeholder);
