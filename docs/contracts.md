@@ -119,7 +119,7 @@ Enforced where the measurement is deterministic; reported where it is not.
 
 | Budget | Limit | Enforced by |
 |---|---|---|
-| The runtime core as shipped — `src/core/` + `BaseComponent`, minified, Brotli per file | 14 KB (13.0 KB today; raised from 13 KB when the core began narrating itself — the events cost 0.8 KB) | `node tools/weigh.js --check`, on every deploy |
+| The runtime core as shipped — `src/core/` + `BaseComponent`, minified, Brotli per file | 15 KB (14.7 KB on 2026-12-04; raised from 14 KB for keyboard focus that respects modals and frames, and for the router leaving files and hash links alone — 0.9 KB. Raised from 13 KB before that, when the core began narrating itself — the events cost 0.8 KB) | `node tools/weigh.js --check`, on every deploy |
 | Layout shift loading `/components` and `/dashboard` | CLS < 0.1, web.dev's "good" | the browser suite, in Chromium — the only engine that reports layout shift |
 | Nothing paints before the theme; a late theme or a late dock stylesheet moves nothing | invariant | the browser suite, all three engines |
 | A view transition the browser does not start | skipped after 1 s | the browser suite, all three engines |

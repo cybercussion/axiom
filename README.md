@@ -12,7 +12,7 @@ Axiom is a small application runtime built from what browsers already ship: ES m
 | | |
 |---|---|
 | Runtime dependencies | <!-- claim:runtime-deps -->0<!-- /claim --> |
-| Runtime core (`src/core/` + `BaseComponent`) | <!-- claim:core-lines -->~2,500<!-- /claim --> lines · <!-- claim:core-brotli-kb -->~13<!-- /claim --> KB Brotli as shipped, held under a 14 KB budget |
+| Runtime core (`src/core/` + `BaseComponent`) | <!-- claim:core-lines -->~2,800<!-- /claim --> lines · <!-- claim:core-brotli-kb -->~15<!-- /claim --> KB Brotli as shipped, held under a 15 KB budget |
 | Built-in UI controls | <!-- claim:controls -->25<!-- /claim --> |
 | The entire app, every feature and every control, minified and compressed per file as a browser fetches it | <!-- claim:gzip-kb -->~87<!-- /claim --> KB gzip · <!-- claim:brotli-kb -->~73<!-- /claim --> KB Brotli |
 | Browser floor | Chrome/Edge 111+, Safari 16.4+, Firefox 113+ (import maps, `adoptedStyleSheets`, `ElementInternals`, `color-mix()`) · tested in Chromium, WebKit and Firefox on every deploy |
@@ -29,7 +29,7 @@ Not a store library. A `Proxy` and an `EventTarget`.
 - **Declared keys.** `state.define()` declares a key and where it persists. Core declares only its own keys, and your app declares its own in its own module, so nobody has to edit the framework file. (Editing the framework file is how copies of a framework stop matching each other.)
 
 ### 2. Router: `src/core/router.js`
-About <!-- claim:router-lines -->650<!-- /claim --> lines. Short enough to read in one sitting, which is more than can be said for most routers' changelogs.
+About <!-- claim:router-lines -->730<!-- /claim --> lines. Short enough to read in one sitting, which is more than can be said for most routers' changelogs.
 - **Parallel loading.** The route's module and its data load at the same time. No waterfall.
 - **Race-safe.** Click A, B, C in quick succession; whichever request finishes last, you land on C.
 - **Error contract.** A failed route falls back to your 404. If *that* fails, the router emits a cancelable `axiom:router-error`: `preventDefault()` and the outcome is yours. Unhandled, it draws a minimal notice in the app container, never over `document.body`.
@@ -87,7 +87,7 @@ npm test              # tool tests + core tests, in node
 
 `npm test` runs the tool tests and the core tests. `npm run e2e` runs the browser suite (Playwright) with the app under its production CSP: Chromium by default, or `AXIOM_ENGINES=chromium,webkit,firefox` for the matrix the deploy runs. The core's browser modules run under node through a resolve hook that applies the same import map the browser uses, so tests import `@state` exactly as the app does, with no build step and no second module graph to drift.
 
-The deploy runs every test before anything ships, and one of them checks the numbers in this README. Two budgets fail the deploy: the runtime core past 14 KB Brotli, and a layout shift past 0.1 while loading the heaviest pages. `npm run bench` reports how fast the state layer is without gating on it, because timings move with the machine. Bytes and layout don't.
+The deploy runs every test before anything ships, and one of them checks the numbers in this README. Two budgets fail the deploy: the runtime core past 15 KB Brotli, and a layout shift past 0.1 while loading the heaviest pages. `npm run bench` reports how fast the state layer is without gating on it, because timings move with the machine. Bytes and layout don't.
 
 ---
 
@@ -188,7 +188,7 @@ npm run build                                                        # Terser + 
 node tools/csp.js dist/index.html --write --config axiom-config.js   # then add the Content-Security-Policy
 ```
 
-That turns <!-- claim:source-kb -->~350<!-- /claim --> KB of source JS + CSS into <!-- claim:minified-kb -->~230<!-- /claim --> KB minified, and the gzip and Brotli figures in the table at the top are that output, compressed per file the way a browser fetches it. That's the whole app; any one page loads a subset. The build is non-destructive: it reads your source and writes `dist/`.
+That turns <!-- claim:source-kb -->~390<!-- /claim --> KB of source JS + CSS into <!-- claim:minified-kb -->~230<!-- /claim --> KB minified, and the gzip and Brotli figures in the table at the top are that output, compressed per file the way a browser fetches it. That's the whole app; any one page loads a subset. The build is non-destructive: it reads your source and writes `dist/`.
 
 ---
 
