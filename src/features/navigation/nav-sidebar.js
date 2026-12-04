@@ -85,7 +85,7 @@ export class NavSidebar extends BaseComponent {
     this.shadowRoot.querySelectorAll('a').forEach(link => {
       link.addEventListener('click', (e) => {
         e.preventDefault();
-        router.navigate(link.getAttribute('href'));
+        router.navigate(`${link.pathname}${link.search}${link.hash}`);
       });
     });
   }

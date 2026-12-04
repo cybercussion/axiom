@@ -45,6 +45,13 @@ import { emit, elapsed, reason } from '@core/observe.js';
 /** How long a navigation waits for the browser to begin its view transition. */
 const VT_STALL_MS = 1000;
 
+/**
+ * A last path segment with an extension looks like a file (/llms.txt, /downloads/app.dmg).
+ * Unless a declared route claims it (router._fileURL), the browser loads it: without this
+ * every same-origin file link rendered not-found.
+ */
+const looksLikeFile = (pathname) => /\.[a-z0-9]+$/i.test(pathname.slice(pathname.lastIndexOf('/') + 1));
+
 export const router = {
   _activeTransition: null,
   _currentController: null,
@@ -177,6 +184,13 @@ export const router = {
    * @returns {Promise<void>}
    */
   async navigate(path, push = true, customDirection = null) {
+    // A push to a file is a page load, not a route: components that route their own links call
+    // here without passing handleIntercept. Back/Forward and boot (push=false) are left alone.
+    const file = push ? this._fileURL(typeof path === 'string' ? path : String(path || '/')) : null;
+    if (file) {
+      location.assign(file);
+      return;
+    }
 
     // Force Save: Capture final scroll position before leaving (if pushing new state)
     // The debounce listener might lose the last few milliseconds of scrolling.
@@ -592,11 +606,58 @@ export const router = {
     // not own — a server-rendered page, a download endpoint. Reconciled from ev.
     if ((link.target && link.target !== '_self') || link.hasAttribute('download') || link.relList.contains('external')) return;
 
-    // Internal only: the browser-resolved URL must sit under our base.
-    if (link.href.startsWith(location.origin + this.base) || this.base === '/') {
+    // An anchor on this page. <base> resolves href="#x" against the base, not the page, so
+    // the browser (or a navigate to link.href) would leave for the home route.
+    const raw = link.getAttribute('href') || '';
+    if (raw.startsWith('#')) {
       e.preventDefault();
-      this.navigate(link.getAttribute('href'));
+      this.jumpTo(raw, link.getRootNode());
+      return;
     }
+
+    // Internal only: the browser-resolved URL must sit under our base. A file is the browser's.
+    if (!link.href.startsWith(location.origin + this.base) && this.base !== '/') return;
+    if (this._fileURL(link.pathname)) return;
+    e.preventDefault();
+    // The resolved URL, not the attribute: an absolute href would otherwise become the slug.
+    this.navigate(`${link.pathname}${link.search}${link.hash}`);
+  },
+
+  /**
+   * The URL to load when `path` names a same-origin file rather than a view, else null. A
+   * leading-slash path is under the base, as navigate() reads it. A declared route wins: a
+   * `:param` value or a literal route key may contain a dot.
+   * @param {string} path
+   * @returns {string|null}
+   */
+  _fileURL(path) {
+    const underBase = path.startsWith('/') && !path.startsWith(this.base) ? this.base + path.slice(1) : path;
+    let url;
+    try { url = new URL(underBase, document.baseURI || location.href); } catch { return null; }
+    if (url.origin !== location.origin || !looksLikeFile(url.pathname)) return null;
+    let internal = url.pathname;
+    if (internal.startsWith(this.base)) internal = internal.slice(this.base.length);
+    internal = internal.replace(/^\/+|\/+$/g, '');
+    if (internal in this.routes) return null;
+    for (const pattern in this.routes) {
+      if (pattern.includes(':') && this.matchRoute(pattern, `/${internal}`)) return null;
+    }
+    return url.href;
+  },
+
+  /**
+   * Scroll to an anchor on the current page and put it in the URL. It replaces the entry rather
+   * than pushing one: a pushed entry would make Back re-render the route.
+   * @param {string} hash - '#id', or '#' for the top
+   * @param {Node} [root] - where the link lives; ids in a shadow root are only found there
+   */
+  jumpTo(hash, root = document) {
+    history.replaceState(history.state, '', `${location.pathname}${location.search}${hash === '#' ? '' : hash}`);
+    let id = hash.slice(1);
+    try { id = decodeURIComponent(id); } catch { /* malformed escape: use it as written */ }
+    const el = id && (/** @type {any} */ (root).getElementById?.(id) ?? document.getElementById(id));
+    if (el) el.scrollIntoView();
+    else if (!id || id.toLowerCase() === 'top') window.scrollTo(0, 0);
   },
 
   /** @param {string} pattern @param {string} path @returns {Record<string, string>|null} */

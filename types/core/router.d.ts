@@ -41,6 +41,13 @@ export namespace router {
     function navigate(path: string, push?: boolean, customDirection?: string | null): Promise<void>;
     /** @param {MouseEvent} e */
     function handleIntercept(e: MouseEvent): void;
+    /**
+     * Scroll to an anchor on the current page and put it in the URL. It replaces the entry rather
+     * than pushing one: a pushed entry would make Back re-render the route.
+     * @param {string} hash - '#id', or '#' for the top
+     * @param {Node} [root] - where the link lives; ids in a shadow root are only found there
+     */
+    function jumpTo(hash: string, root?: Node): void;
     /** @param {string} pattern @param {string} path @returns {Record<string, string>|null} */
     function matchRoute(pattern: string, path: string): Record<string, string> | null;
 }
