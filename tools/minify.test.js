@@ -112,6 +112,19 @@ test('staticImports reads every static form terser emits and skips dynamic impor
   assert.deepEqual(staticImports(code), ['./a.js?v=1', '/core/b.js?v=1', '../d.js?v=1', './e.js?v=1', './f.js?v=1']);
 });
 
+// Relayed from a downstream port (2026-12-07): the match was not anchored to a statement, so a
+// string ending in "export" read as an import and moduleClosure threw the bare-specifier refusal.
+test('staticImports reads only statements: "ins-export" in a string is not an import', () => {
+  const code = 'const a="ins-export",b="x";import"./a.js?v=1";let c=\'re-import\'+"y";';
+  assert.deepEqual(staticImports(code), ['./a.js?v=1']);
+  assert.deepEqual(moduleClosure(['/app.js'], (p) => (p === '/app.js' ? code : '')), ['/app.js', '/a.js?v=1']);
+});
+
+test('staticImports sees an import after a preserved comment, a newline or indentation', () => {
+  const code = '/*! keep */import"./a.js?v=1";\n  import{b}from"./b.js?v=1";}export*from"./c.js?v=1"';
+  assert.deepEqual(staticImports(code), ['./a.js?v=1', './b.js?v=1', './c.js?v=1']);
+});
+
 test('moduleClosure resolves specifiers against their importer and visits each module once', () => {
   const files = {
     '/app.js': 'import"./x/a.js?v=1";import{b}from"/core/b.js?v=1"',

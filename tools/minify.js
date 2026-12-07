@@ -197,7 +197,9 @@ export function stampRoutePaths(code, buildId = BUILD_ID, namespaceMap = NAMESPA
 // those load on demand and are not part of the page's startup graph.
 export function staticImports(code) {
   const out = [];
-  for (const m of code.matchAll(/(?<![\w$.])(?:import|export)\s*(?:[\w$*{},\s]*?\bfrom\s*)?(["'])([^"'\n]+)\1/g)) out.push(m[2]);
+  // Only at a statement start (file start, `;`, `}`, a newline or a `/*! */` comment, then
+  // whitespace): unanchored, the string "ins-export" read as an import (relayed 2026-12-07).
+  for (const m of code.matchAll(/(?<=(?:^|[;}\n]|\*\/)\s*)(?:import|export)\s*(?:[\w$*{},\s]*?\bfrom\s*)?(["'])([^"'\n]+)\1/g)) out.push(m[2]);
   return out;
 }
 
