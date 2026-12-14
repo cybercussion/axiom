@@ -28,6 +28,7 @@ const PREFIX = `axiom|${self.registration.scope}|`;
 const CACHE = `${PREFIX}__BUILD_ID__`;
 const API_PREFIXES = ['/api/'];
 const RUNTIME_CONFIG = /\/axiom-config\.js$/;
+const STATIC = /\.(?:m?js|css|svg|png|jpe?g|webp|avif|gif|ico|woff2?)$/i;
 // Minimal offline shell. Everything else is cached on first successful fetch.
 const SHELL = ['/', '/index.html', '/manifest.json'];
 
@@ -49,7 +50,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET') return;
+  if (request.method !== 'GET' || request.headers.has('authorization')) return; // a signed-in user's response is theirs
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
@@ -81,9 +82,13 @@ const offline = () => new Response('', { status: 504, statusText: 'Offline' });
 const cached = (request) => caches.open(CACHE).then((cache) => cache.match(request));
 
 function cachePut(request, response) {
-  // Only complete, same-origin OK responses (skip opaque/range/error responses), and never
-  // one marked private. `no-store` is no reason to skip: the _headers template sends it for
-  // every path (Cloudflare Pages merges the rules), and offline would have nothing to serve.
-  if (!response.ok || response.type === 'opaque' || /\bprivate\b/i.test(response.headers.get('cache-control') || '')) return undefined;
+  // Only complete, same-origin OK responses (skip opaque/range/error responses), and only what
+  // the server lets us keep. Static files are the exception to `no-store`: the _headers template
+  // sends it for every path (Cloudflare Pages merges the rules), and offline needs the app's code.
+  // By path, not request.destination: components fetch() their CSS, which has no destination.
+  const control = response.headers.get('cache-control') || '';
+  const keep = !/\b(?:private|no-store)\b/i.test(control)
+    || (STATIC.test(new URL(request.url).pathname) && !/\bprivate\b/i.test(control));
+  if (!response.ok || response.type === 'opaque' || !keep) return undefined;
   return caches.open(CACHE).then((cache) => cache.put(request, response)).catch(() => {});
 }

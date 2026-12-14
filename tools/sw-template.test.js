@@ -41,7 +41,7 @@ const worker = ({ build = 'b2', scope = `${ORIGIN}/`, stores = new Map(), networ
     await new Promise((r) => setImmediate(r));
     return res;
   };
-  return { stores, fire, get: (p, mode = 'no-cors') => fire('fetch', { request: { method: 'GET', url: ORIGIN + p, mode } }) };
+  return { stores, fire, get: (p, { mode = 'no-cors', headers = {} } = {}) => fire('fetch', { request: { method: 'GET', url: ORIGIN + p, mode, headers: new Headers(headers) } }) };
 };
 const text = (body, headers = {}) => () => new Response(body, { headers });
 
@@ -84,12 +84,19 @@ test('an asset served no-store is still there offline: _headers sends that for e
   assert.equal(await (await w.get('/core/x.js')).text(), 'code');
 });
 
-test('a private response is never cached', async () => {
-  const network = { '/data/me.json': text('private', { 'cache-control': 'private, no-store' }) };
-  const w = worker({ network });
-  await w.get('/data/me.json');
-  delete network['/data/me.json'];
-  assert.equal((await w.get('/data/me.json')).status, 504);
+for (const [what, path, control] of [['fetched data marked no-store', '/data/me.json', 'no-store'], ['an extensionless endpoint marked no-store', '/me', 'no-store'], ['a private response, static or not', '/me.js', 'private']]) {
+  test(`${what} is never cached`, async () => {
+    const network = { [path]: text('mine', { 'cache-control': control }) };
+    const w = worker({ network });
+    assert.equal(await (await w.get(path)).text(), 'mine');
+    delete network[path];
+    assert.equal((await w.get(path)).status, 504);
+  });
+}
+
+test('a request that carries credentials is left to the browser', async () => {
+  const w = worker({ network: { '/me.json': text('mine') } });
+  assert.equal(await w.get('/me.json', { headers: { authorization: 'Bearer t' } }), undefined);
 });
 
 test('assets stay stale-while-revalidate', async () => {

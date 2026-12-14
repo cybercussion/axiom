@@ -38,7 +38,7 @@ Neither reviewer could launch a browser in its sandbox. Before anything was fixe
 | A deploy under an open tab splits state | – | F3 | yes; built copies only | Fixed differently: the router reloads once per build. Versioned directories would need every host to keep old builds | `resilience.spec.js`, plus a two-build probe |
 | Undeclared routes split state | AX-08 | – | yes, through a real HTTP cache | Fixed | two-build probe, not in the suite |
 | Worker deletes other caches | AX-03 | F2 | yes, real worker | Fixed | `tools/sw-template.test.js` |
-| Worker serves stale config | AX-09 | – | yes, real worker | Fixed, within the host's own `max-age`. The advice to skip `no-store` responses was **declined**: `_headers` sends it for every path, so offline would have nothing. `private` is skipped | same |
+| Worker serves stale config | AX-09 | – | yes, real worker | Fixed, within the host's own `max-age`. The advice to skip `no-store` responses is taken for data and **declined for static files**: `_headers` sends it for every path, so offline would have no code. `private` responses and requests with an `Authorization` header are never cached | same |
 | A failed minify passes the build | AX-11 | – | yes | Fixed | `tools/minify.test.js` |
 | Stamping rewrites data | AX-12 | – | yes | Fixed, with Terser's syntax tree | same |
 | Build omits the favicon | AX-14 | – | yes; the live site serves source and was never affected | Fixed for any linked root file | same |
