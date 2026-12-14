@@ -217,7 +217,9 @@ export function stampRoutePaths(code, buildId = BUILD_ID, namespaceMap = NAMESPA
     /(\bpath\s*:\s*)(['"])([^'"]+\.js)\2/g,
     (match, prefix, quote, specifier) => {
       const stamped = withVersion(specifier, buildId, namespaceMap);
-      return ships(stamped.replace(/\?.*$/, '')) ? `${prefix}${quote}${stamped}${quote}` : match;
+      if (ships(stamped.replace(/\?.*$/, ''))) return `${prefix}${quote}${stamped}${quote}`;
+      if (Object.keys(namespaceMap).some((alias) => specifier.startsWith(alias))) throw new Error(`route path "${specifier}" names no module of this build`);
+      return match;
     }
   );
 }

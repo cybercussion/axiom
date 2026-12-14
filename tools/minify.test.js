@@ -186,6 +186,7 @@ test('stampRoutePaths leaves a path that names no module of this build alone', (
   const code = "const R = { path: '@features/home/home.js' }; const D = { path: '/reports/paid.js' };";
   assert.equal(stampRoutePaths(code, 'b', MAP, shipped),
     "const R = { path: '/features/home/home.js?v=b' }; const D = { path: '/reports/paid.js' };");
+  assert.throws(() => stampRoutePaths("({ path: '@features/hmoe/home.js' })", 'b', MAP, shipped), /hmoe/); // an alias is always a module: a typo fails the build
 });
 
 test('a module that will not minify fails the build instead of shipping as it is', async (t) => {

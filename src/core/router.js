@@ -364,7 +364,7 @@ export const router = {
         if (!config) {
           // Dynamic Feature Loading (Zero-Build)
           // We assume the feature structure matches the slug, e.g. features/foo/foo.js
-          config = { path: `@features/${slug}/${slug}.js${BUILD}` };
+          config = { path: import.meta.resolve(`@features/${slug}/${slug}.js`) + BUILD };
         }
 
         // Route Guard Check

@@ -76,7 +76,15 @@ test('runtime config comes from the network, and from the cache only offline', a
   assert.equal(await (await w.get('/axiom-config.js')).text(), 'v2');
 });
 
-test('a no-store response is never cached', async () => {
+test('an asset served no-store is still there offline: _headers sends that for everything', async () => {
+  const network = { '/core/x.js': text('code', { 'cache-control': 'no-store, must-revalidate' }) };
+  const w = worker({ network });
+  await w.get('/core/x.js');
+  delete network['/core/x.js'];
+  assert.equal(await (await w.get('/core/x.js')).text(), 'code');
+});
+
+test('a private response is never cached', async () => {
   const network = { '/data/me.json': text('private', { 'cache-control': 'private, no-store' }) };
   const w = worker({ network });
   await w.get('/data/me.json');

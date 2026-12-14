@@ -63,7 +63,9 @@ self.addEventListener('fetch', (event) => {
   }
 
   const isConfig = RUNTIME_CONFIG.test(url.pathname);
-  // no-cache: ask the server even when the browser's HTTP cache still holds a copy.
+  // no-cache: ask the server even when the browser's HTTP cache still holds a copy. (A reload
+  // in Chromium may not ask this worker at all while the host's max-age lasts: serve the
+  // config with no-store or no-cache, as _headers does.)
   const fetched = fetch(request, isConfig ? { cache: 'no-cache' } : undefined)
     .then((res) => { event.waitUntil(cachePut(request, res.clone())); return res; })
     .catch(() => null);
@@ -80,7 +82,8 @@ const cached = (request) => caches.open(CACHE).then((cache) => cache.match(reque
 
 function cachePut(request, response) {
   // Only complete, same-origin OK responses (skip opaque/range/error responses), and never
-  // one the server said not to store.
-  if (!response.ok || response.type === 'opaque' || /no-store/i.test(response.headers.get('cache-control') || '')) return undefined;
+  // one marked private. `no-store` is no reason to skip: the _headers template sends it for
+  // every path (Cloudflare Pages merges the rules), and offline would have nothing to serve.
+  if (!response.ok || response.type === 'opaque' || /\bprivate\b/i.test(response.headers.get('cache-control') || '')) return undefined;
   return caches.open(CACHE).then((cache) => cache.put(request, response)).catch(() => {});
 }
