@@ -29,7 +29,7 @@ Not a store library. A `Proxy` and an `EventTarget`.
 - **Declared keys.** `state.define()` declares a key and where it persists. Core declares only its own keys, and your app declares its own in its own module, so nobody has to edit the framework file. (Editing the framework file is how copies of a framework stop matching each other.)
 
 ### 2. Router: `src/core/router.js`
-About <!-- claim:router-lines -->730<!-- /claim --> lines. Short enough to read in one sitting, which is more than can be said for most routers' changelogs.
+About <!-- claim:router-lines -->760<!-- /claim --> lines. Short enough to read in one sitting, which is more than can be said for most routers' changelogs.
 - **Parallel loading.** The route's module and its data load at the same time. No waterfall.
 - **Race-safe.** Click A, B, C in quick succession; whichever request finishes last, you land on C.
 - **Error contract.** A failed route falls back to your 404. If *that* fails, the router emits a cancelable `axiom:router-error`: `preventDefault()` and the outcome is yours. Unhandled, it draws a minimal notice in the app container, never over `document.body`.

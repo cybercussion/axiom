@@ -2,6 +2,29 @@
 
 What changed in the runtime the fleet copies: `src/core/`, `src/shared/base-component.js`, and the `tools/` that ship with them. Versioning policy: [docs/contracts.md](docs/contracts.md#versioning). Release numbering waits on the fleet's decision to version the core; until then, changes accumulate under **Unreleased**.
 
+## Unreleased — the fourth review (2026-12-14)
+
+Two independent reviews scored what the first three had not. Every finding was reproduced before it was fixed, most of them in a real browser, and each fix has a test that failed first.
+
+**Core and `BaseComponent`** — take these together:
+- **Fixed:** blocked session storage turned every valid route into the 404, and a full quota stopped navigation. Storage is now best-effort in the router.
+- **Fixed:** `gateway` sent an empty request for `false` and `0`.
+- **Fixed:** a deploy under an open tab gave the next lazy route a second state store. The router notices and reloads the page, at most once a minute. Undeclared routes now carry the build's `?v=`.
+- **Fixed:** an element that left the page during `setup()` went on to render and subscribe, for good. `setup()` is now the last thing that runs for it.
+
+**Features and controls:**
+- **Fixed:** `/counter` hung its navigation when its API module failed to load; counter, sidebar and nav orchestrator kept following the theme after they were removed; `/login` could redirect a user who had already left it.
+- **Fixed:** a form reset left toggle, stepper, slider, knob and dipswitch at their edited values.
+- **Fixed:** progress, skeleton, button spinner, route progress and LED stop looping under reduced motion. The LED had a rule for it, which a more specific selector beat.
+
+**Tools:**
+- **Fixed:** `npm run feature` wrote over an existing feature (it now exits 2 and writes nothing), and a hyphenated name generated invalid JavaScript. Names that cannot be a custom element are refused.
+- **Fixed:** the build shipped a file it could not minify and reported success. It now fails. **A copy that relied on the fallback will fail its next build, naming the file.**
+- **Fixed:** cache stamping rewrote strings that quote an import, and data whose `path` ends in `.js`. Specifiers now come from Terser's syntax tree; a route path is stamped only if it names a module of the build.
+- **Fixed:** the build left out root files the page links, the favicon among them.
+- **Fixed:** the opt-in service worker deleted every other cache on its origin and could answer from them, and served a stale `axiom-config.js`. `sw.js` is copied once and then yours: **existing PWAs must take the new template by hand.**
+- **Fixed:** `MANIFEST.toml`'s list of files to copy was missing `auth-redirect.js` and `focus-order.js`. A test keeps it closed under imports.
+
 ## Unreleased — the review response (2026-09-10 → 2026-09-11)
 
 Every criticism in the external review, and what happened to it: [the ledger](docs/superpowers/specs/2026-09-11-review-response-design.md).
