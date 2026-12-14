@@ -7,9 +7,15 @@ if (!featureName) {
   process.exit(1);
 }
 
+// The name becomes a route, a file name and a custom element: lowercase words joined by hyphens.
+if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(featureName)) {
+  console.error(`Err: "${featureName}" is not a feature name. Use lowercase letters, digits and single hyphens, e.g. order-history`);
+  process.exit(1);
+}
+
 const baseDir = `./src/features/${featureName}`;
-const className = featureName.charAt(0).toUpperCase() + featureName.slice(1);
-const stateKey = `${featureName}Data`;
+const className = featureName.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join('');
+const stateKey = `${className.charAt(0).toLowerCase()}${className.slice(1)}Data`;
 
 // 1. The Blueprint Templates
 const templates = {
@@ -60,10 +66,15 @@ customElements.define('${featureName}-ui', ${className}UI);`,
 };
 
 // 2. The Execution
-if (!fs.existsSync(baseDir)) fs.mkdirSync(baseDir, { recursive: true });
+// Never into a directory that is already there: a second run used to overwrite the work in it.
+if (fs.existsSync(baseDir)) {
+  console.error(`Err: ${baseDir} already exists; nothing was written. Choose another name, or remove it first.`);
+  process.exit(2);
+}
+fs.mkdirSync(baseDir, { recursive: true });
 
 Object.entries(templates).forEach(([fileName, content]) => {
-  fs.writeFileSync(path.join(baseDir, fileName), content);
+  fs.writeFileSync(path.join(baseDir, fileName), content, { flag: 'wx' });
   console.log(`Created: ${path.join(baseDir, fileName)}`);
 });
 

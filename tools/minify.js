@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
-import { minify } from 'terser';
+import { minify, minify_sync } from 'terser';
 import { minify as cssoMinify } from 'csso';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -158,38 +158,79 @@ export function withVersion(specifier, buildId = BUILD_ID, namespaceMap = NAMESP
   return value;
 }
 
-// Cache-bust every ES module specifier in a chunk of JS — static `from "x.js"`, bare
-// side-effect `import "x.js"`, and dynamic `import("x.js")` — resolving namespace aliases
-// to absolute versioned paths via withVersion.
-export function stampImports(code, buildId = BUILD_ID, namespaceMap = NAMESPACE_MAP, exactAliasMap = EXACT_ALIAS_MAP) {
-  const v = (specifier) => withVersion(specifier, buildId, namespaceMap, exactAliasMap);
-  let out = code
-    .replace(/from\s+(['"])([^'"]+\.js)\1/g, (match, quote, specifier) => `from ${quote}${v(specifier)}${quote}`)
-    .replace(/import\s+(['"])([^'"]+\.js)\1/g, (match, quote, specifier) => `import ${quote}${v(specifier)}${quote}`)
-    .replace(/import\s*\(\s*(['"`])([^'"`]+\.js)\1\s*\)/g, (match, quote, specifier) => `import(${quote}${v(specifier)}${quote})`);
+// Every module specifier in a source file: static import/export, and the literal or template of a
+// dynamic import(). Found in Terser's syntax tree, never by pattern: a pattern also matched help
+// text and comments that quote an import, and rewrote them. Returns { start, end } of the text
+// between the quotes; for a template, up to the end of its last literal part.
+function moduleSpecifiers(code) {
+  const { ast } = minify_sync(code, { module: true, compress: false, mangle: false, format: { ast: true, code: false } });
+  const found = [];
+  const literal = (node) => {
+    if (node?.TYPE === 'String') {
+      const start = node.start.pos + 1;
+      let end = start;
+      while (code[end] !== code[start - 1]) end += code[end] === '\\' ? 2 : 1;
+      found.push({ start, end });
+    } else if (node?.TYPE === 'TemplateString') {
+      const last = node.segments.at(-1);
+      found.push({ start: node.segments[0].start.pos + 1, end: last.start.pos + 1 + last.raw.length });
+    }
+  };
+  const seen = new Set();
+  const walk = (node) => {
+    if (!node || typeof node !== 'object' || seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node)) { node.forEach(walk); return; }
+    if (!node.TYPE) return;
+    if (node.TYPE === 'Import' || node.TYPE === 'Export') literal(node.module_name);
+    // Older Tersers model import() as a call to a symbol named "import".
+    if (node.TYPE === 'DynamicImport' || (node.TYPE === 'Call' && node.expression?.name === 'import')) literal(node.args[0]);
+    for (const key of Object.keys(node)) if (key !== 'start' && key !== 'end') walk(node[key]);
+  };
+  walk(ast);
+  return found.sort((x, y) => x.start - y.start);
+}
 
-  // Exact aliases (e.g. @state) carry no ".js", so the regexes above never match them. Rewrite the
-  // bare `from "@state"` and `import("@state")` forms to the resolved absolute versioned path so no
-  // shipped specifier depends on the runtime import map.
-  for (const alias of Object.keys(exactAliasMap)) {
-    const a = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const target = v(alias);
-    out = out
-      .replace(new RegExp(`from\\s+(['"])${a}\\1`, 'g'), (match, quote) => `from ${quote}${target}${quote}`)
-      .replace(new RegExp(`import\\s*\\(\\s*(['"\`])${a}\\1\\s*\\)`, 'g'), (match, quote) => `import(${quote}${target}${quote})`);
+// Cache-bust every ES module specifier in a chunk of JS — static `from "x.js"`, bare side-effect
+// `import "x.js"`, dynamic `import("x.js")`, and exact aliases such as "@state", which carry no
+// ".js" — resolving aliases to absolute versioned paths via withVersion, so no shipped specifier
+// depends on the runtime import map.
+export function stampImports(code, buildId = BUILD_ID, namespaceMap = NAMESPACE_MAP, exactAliasMap = EXACT_ALIAS_MAP) {
+  let out = '';
+  let at = 0;
+  for (const { start, end } of moduleSpecifiers(code)) {
+    const specifier = code.slice(start, end);
+    const ours = specifier.endsWith('.js') || Object.prototype.hasOwnProperty.call(exactAliasMap, specifier);
+    out += code.slice(at, start) + (ours ? withVersion(specifier, buildId, namespaceMap, exactAliasMap) : specifier);
+    at = end;
   }
-  return out;
+  return out + code.slice(at);
 }
 
 // Cache-bust the lazy-route module paths stored as data: `path: "@features/x/x.js"` in ROUTES
 // (src/app-routes.js). The router dynamically import()s config.path, so these resolve through
 // the same path as literal imports — resolve the alias to an absolute versioned URL. Targets
-// the `path:` object key specifically, so it never touches import/from statements.
-export function stampRoutePaths(code, buildId = BUILD_ID, namespaceMap = NAMESPACE_MAP) {
+// the `path:` object key specifically, so it never touches import/from statements — and only a
+// path that names a module this build ships: `{ path: "/reports/paid.js" }` is the app's data.
+export function stampRoutePaths(code, buildId = BUILD_ID, namespaceMap = NAMESPACE_MAP, ships = () => true) {
   return code.replace(
     /(\bpath\s*:\s*)(['"])([^'"]+\.js)\2/g,
-    (match, prefix, quote, specifier) => `${prefix}${quote}${withVersion(specifier, buildId, namespaceMap)}${quote}`
+    (match, prefix, quote, specifier) => {
+      const stamped = withVersion(specifier, buildId, namespaceMap);
+      return ships(stamped.replace(/\?.*$/, '')) ? `${prefix}${quote}${stamped}${quote}` : match;
+    }
   );
+}
+
+// Is this route path a module of the build? The router imports it, so a relative one is its.
+const shipsModule = (pathname) => fs.existsSync(path.join(SRC_DIR, new URL(pathname, 'https://dist.invalid/core/router.js').pathname));
+
+// Root files the page or the PWA manifest names without a directory: favicon, touch icon, PWA icons.
+// Nothing copied them before, so a built site linked a favicon it did not have.
+export function rootAssets(html, manifestJson = '') {
+  const named = [...html.matchAll(/<(?:link|img|script|source)\b[^>]*?\s(?:href|src)="([^"]+)"/gi)].map((m) => m[1]);
+  try { named.push(...(JSON.parse(manifestJson).icons ?? []).map((icon) => icon.src)); } catch { /* no manifest, or not ours to validate */ }
+  return [...new Set(named.map((u) => String(u).replace(/^\.?\//, '').replace(/[?#].*$/, '')).filter((u) => /^[\w.-]+\.\w+$/.test(u)))];
 }
 
 // Static imports of one built (terser-normalised) module: `import"x"`, `import{a}from"x"`,
@@ -276,6 +317,10 @@ async function main() {
   copyFile('axiom-config.js'); // public runtime config — see SECURITY.md (skipped if absent)
   copySw(); // stamps __BUILD_ID__ into the cache name (see tools/templates/sw.js)
   copyFile('_headers'); // Cloudflare Pages/Workers Assets cache policy (no-op on GitHub Pages)
+  const textOf = (name) => { try { return fs.readFileSync(path.join(ROOT_DIR, name), 'utf8'); } catch { return ''; } };
+  for (const name of rootAssets(textOf('index.html'), textOf('manifest.json'))) {
+    if (!fs.existsSync(path.join(DIST_DIR, name))) copyFile(name); // skipped if absent
+  }
   copyDir('assets');
   copyDir('public');
   copyDir('data');
@@ -509,7 +554,7 @@ function copySw() {
   if (!fs.existsSync(srcPath)) return;
   const stamped = fs.readFileSync(srcPath, 'utf8').replace(/__BUILD_ID__/g, BUILD_ID);
   fs.writeFileSync(path.join(DIST_DIR, 'sw.js'), stamped);
-  console.log(`Copied sw.js (cache: axiom-${BUILD_ID})`);
+  console.log(`Copied sw.js (build ${BUILD_ID})`);
 }
 
 function copyDir(name) {
@@ -540,7 +585,9 @@ async function processDir(currentSrc, currentDist) {
   }
 }
 
-async function processFile(srcPath, distPath) {
+/** Build one source file into dist. Any failure fails the build: copying the original instead
+ *  shipped modules no browser could parse, under a "Build Complete". */
+export async function processFile(srcPath, distPath) {
   const ext = path.extname(srcPath).toLowerCase();
 
   try {
@@ -558,7 +605,7 @@ async function processFile(srcPath, distPath) {
       // aliases (@state, @core/*, @shared/*, @features/*) to absolute versioned paths.
       code = stampImports(code);
       // Also bust the lazy-route data paths (ROUTES `path:` values) that the router import()s.
-      code = stampRoutePaths(code);
+      code = stampRoutePaths(code, BUILD_ID, NAMESPACE_MAP, shipsModule);
 
       const result = await minify(code, { module: true });
       if (result.code) {
@@ -599,9 +646,7 @@ async function processFile(srcPath, distPath) {
     stats.filesProcessed++;
 
   } catch (err) {
-    console.error(`Error processing ${srcPath}:`, err.message);
-    // Fallback copy
-    fs.copyFileSync(srcPath, distPath);
+    throw new Error(`${path.relative(ROOT_DIR, srcPath)}: ${err.message}`, { cause: err });
   }
 }
 

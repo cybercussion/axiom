@@ -10,9 +10,13 @@
  *  - Same-origin API paths (API_PREFIXES) are NEVER touched. Per-user responses served
  *    stale put the UI permanently one refresh behind (ev, 2026-06-21). Cross-origin
  *    requests pass straight through.
- *  - CACHE carries the build id (tools/minify.js replaces __BUILD_ID__ at build time), so
- *    each deploy gets an isolated, internally consistent cache and activate() purges the
- *    previous build's. Unbuilt (dev) copies keep the literal placeholder, which is fine.
+ *  - RUNTIME_CONFIG is network-first: its whole point is to change without a build, so a
+ *    cached copy is for offline only.
+ *  - CACHE carries this worker's scope and the build id (tools/minify.js replaces
+ *    __BUILD_ID__ at build time). Cache Storage belongs to the ORIGIN: every app on it sees
+ *    the same list. So activate() purges only names with this scope's prefix, and lookups
+ *    read this cache alone. (Workers from before 2026-12 named theirs `axiom-<id>`; one such
+ *    cache may be left behind. It is never read; delete it by hand if you want the space.)
  *
  * Validation gotcha: after a deploy, a hard reload bypasses HTTP cache for the DOCUMENT
  * only — lazily imported feature modules still come from this worker's cache until the
@@ -20,8 +24,10 @@
  *   (await navigator.serviceWorker.getRegistrations()).forEach(r => r.unregister());
  *   (await caches.keys()).forEach(k => caches.delete(k));
  */
-const CACHE = 'axiom-__BUILD_ID__';
+const PREFIX = `axiom|${self.registration.scope}|`;
+const CACHE = `${PREFIX}__BUILD_ID__`;
 const API_PREFIXES = ['/api/'];
+const RUNTIME_CONFIG = /\/axiom-config\.js$/;
 // Minimal offline shell. Everything else is cached on first successful fetch.
 const SHELL = ['/', '/index.html', '/manifest.json'];
 
@@ -36,7 +42,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -51,25 +57,30 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() =>
-        caches.match('/index.html').then((cached) => cached || caches.match('/'))
-      )
+      fetch(request).catch(async () => (await cached('/index.html')) || (await cached('/')) || offline())
     );
     return;
   }
 
-  event.respondWith((async () => {
-    const cached = await caches.match(request);
-    const fetched = fetch(request)
-      .then((res) => { cachePut(request, res.clone()); return res; })
-      .catch(() => null);
-    if (cached) { event.waitUntil(fetched); return cached; }
-    return (await fetched) || new Response('', { status: 504, statusText: 'Offline' });
-  })());
+  const isConfig = RUNTIME_CONFIG.test(url.pathname);
+  // no-cache: ask the server even when the browser's HTTP cache still holds a copy.
+  const fetched = fetch(request, isConfig ? { cache: 'no-cache' } : undefined)
+    .then((res) => { event.waitUntil(cachePut(request, res.clone())); return res; })
+    .catch(() => null);
+  if (isConfig) {
+    event.respondWith(fetched.then(async (res) => res || (await cached(request)) || offline()));
+    return;
+  }
+  event.waitUntil(fetched);
+  event.respondWith((async () => (await cached(request)) || (await fetched) || offline())());
 });
 
+const offline = () => new Response('', { status: 504, statusText: 'Offline' });
+const cached = (request) => caches.open(CACHE).then((cache) => cache.match(request));
+
 function cachePut(request, response) {
-  // Only complete, same-origin OK responses (skip opaque/range/error responses).
-  if (!response || !response.ok || response.type === 'opaque') return;
-  caches.open(CACHE).then((cache) => cache.put(request, response)).catch(() => {});
+  // Only complete, same-origin OK responses (skip opaque/range/error responses), and never
+  // one the server said not to store.
+  if (!response.ok || response.type === 'opaque' || /no-store/i.test(response.headers.get('cache-control') || '')) return undefined;
+  return caches.open(CACHE).then((cache) => cache.put(request, response)).catch(() => {});
 }

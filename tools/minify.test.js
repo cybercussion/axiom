@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stampImports, stampRoutePaths, withVersion, readNamespaceMap, readExactAliasMap, staticImports, moduleClosure, injectModulePreload } from './minify.js';
+import fs from 'node:fs';
+import os from 'node:os';
+import { processFile, rootAssets, stampImports, stampRoutePaths, withVersion, readNamespaceMap, readExactAliasMap, staticImports, moduleClosure, injectModulePreload } from './minify.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Alias → absolute dist target. Prefix maps with relative address values won't resolve a
@@ -159,4 +161,45 @@ test('injectModulePreload puts the links after the import map, before the first 
 test('injectModulePreload refuses when a module script precedes the import map (the resolver race)', () => {
   const html = '<script type="module" src="/app.js?v=1"></script>\n<script type="importmap">{}</script>';
   assert.throws(() => injectModulePreload(html, ['/core/a.js?v=1']), /import map must precede/);
+});
+
+test('stampImports leaves text that only looks like an import alone', () => {
+  const code = [
+    `export const help = 'Example: import("./chart.js")';`,
+    'export const doc = `write: from "./a.js"`;',
+    'import { a } from "./a.js";',
+  ].join('\n');
+  assert.equal(stampImports(code, 'b', MAP), code.replace('} from "./a.js"', '} from "./a.js?v=b"'));
+});
+
+test('stampImports keeps versioning a templated dynamic import', () => {
+  assert.equal(stampImports('const f = (s) => import(`./nav-${s}.js`);', 'b', MAP), 'const f = (s) => import(`./nav-${s}.js?v=b`);');
+});
+
+test('stampImports versions re-exports and side-effect imports', () => {
+  assert.equal(stampImports('import"./a.js";export*from"@core/b.js";export{c}from"./c.js"', 'b', MAP),
+    'import"./a.js?v=b";export*from"/core/b.js?v=b";export{c}from"./c.js?v=b"');
+});
+
+test('stampRoutePaths leaves a path that names no module of this build alone', () => {
+  const shipped = (p) => p === '/features/home/home.js';
+  const code = "const R = { path: '@features/home/home.js' }; const D = { path: '/reports/paid.js' };";
+  assert.equal(stampRoutePaths(code, 'b', MAP, shipped),
+    "const R = { path: '/features/home/home.js?v=b' }; const D = { path: '/reports/paid.js' };");
+});
+
+test('a module that will not minify fails the build instead of shipping as it is', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axiom-build-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const src = path.join(dir, 'bad.js'), out = path.join(dir, 'out.js');
+  fs.writeFileSync(src, 'class A-b {}');
+  await assert.rejects(processFile(src, out), /bad\.js/);
+  assert.equal(fs.existsSync(out), false);
+});
+
+test('rootAssets finds the files index.html and the manifest name at the root', () => {
+  const html = '<link rel="icon" href="favicon.png"><link rel="manifest" href="/manifest.json"><a href="home">h</a>'
+    + '<script src="src/app.js"></script><link href="https://x.test/y.png"><img src="/favicon.png">';
+  const manifest = '{"icons":[{"src":"icon-192.png"},{"src":"/assets/i.png"}]}';
+  assert.deepEqual(rootAssets(html, manifest), ['favicon.png', 'manifest.json', 'icon-192.png']);
 });
