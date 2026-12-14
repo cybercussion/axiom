@@ -20,6 +20,11 @@ const CSS = `
     animation: ax-shimmer 1.6s var(--ease-cinematic) infinite; /* motion-gate: allow */
   }
   @keyframes ax-shimmer { to { translate: 100% 0; } }
+  /* Carries no state — stopped for reduced-motion users (the [data-motion]
+     preview can't pierce shadow CSS; OS setting governs). */
+  @media (prefers-reduced-motion: reduce) {
+    :host::after { animation: none; }
+  }
   :host([done]) { opacity: 0; display: none; }
 `;
 

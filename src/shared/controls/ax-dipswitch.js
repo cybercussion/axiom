@@ -107,6 +107,13 @@ export class AxDipswitch extends BaseComponent {
     setTimeout(() => this._internals.setFormValue(JSON.stringify(this.value)), i * stagger + 1);
   }
 
+  /** The `on` attribute is the default; edits live on the toggles, never on it. */
+  formResetCallback() {
+    const on = new Set((this.getAttribute('on') || '').split(',').map(s => s.trim()));
+    this.shadowRoot.querySelectorAll('ax-toggle').forEach(t => { t.checked = on.has(t.dataset.label); });
+    this._internals.setFormValue(JSON.stringify(this.value));
+  }
+
   render() {
     const labels = (this.getAttribute('switches') || '').split(',').map(s => s.trim()).filter(Boolean);
     const on = new Set((this.getAttribute('on') || '').split(',').map(s => s.trim()));

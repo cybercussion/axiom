@@ -74,6 +74,8 @@ export class AxKnob extends BaseComponent {
         <span class="dot" part="dot"></span>
       </div>`;
     this._knob = this.shadowRoot.querySelector('.knob');
+    // Capture ONCE — render() re-runs on reconnect, when the attribute may hold an edit.
+    if (this._defaultValue === undefined) this._defaultValue = this.getAttribute('value');
     this._arc = this.shadowRoot.querySelector('.arc');
     this._dot = this.shadowRoot.querySelector('.dot');
 
@@ -135,6 +137,12 @@ export class AxKnob extends BaseComponent {
     });
 
     this._sync();
+  }
+
+  formResetCallback() {
+    if (this._defaultValue === undefined) return; // not drawn yet: nothing has changed
+    if (this._defaultValue === null) this.removeAttribute('value');
+    else this.setAttribute('value', this._defaultValue);
   }
 
   _bounds() {

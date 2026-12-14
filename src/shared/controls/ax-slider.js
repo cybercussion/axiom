@@ -152,6 +152,8 @@ export class AxSlider extends BaseComponent {
         <output class="bubble" part="bubble" aria-hidden="true"></output>
       </div>`;
     this._input = this.shadowRoot.querySelector('input');
+    // Capture ONCE — render() re-runs on reconnect, when the attribute may hold an edit.
+    if (this._defaultValue === undefined) this._defaultValue = this._input.value;
     this._wrap = this.shadowRoot.querySelector('.wrap');
     this._bubble = this.shadowRoot.querySelector('.bubble');
     this._input.disabled = this.hasAttribute('disabled');
@@ -180,6 +182,11 @@ export class AxSlider extends BaseComponent {
     this._input.addEventListener('focus', start);
     this._input.addEventListener('blur', stop);
     this._sync();
+  }
+
+  formResetCallback() {
+    if (this._defaultValue === undefined) return; // not drawn yet: nothing has changed
+    this.value = this._defaultValue;
   }
 
   _sync() {

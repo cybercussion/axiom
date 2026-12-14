@@ -32,7 +32,7 @@ const CSS = `
   /* Pulse carries no state — kill it for reduced-motion users (the
      [data-motion] preview can't pierce shadow CSS; OS setting governs). */
   @media (prefers-reduced-motion: reduce) {
-    :host([pulse]) .led { animation: none; }
+    :host([pulse]) .led:not(.off) { animation: none; } /* as specific as the rule it stops */
   }
 `;
 

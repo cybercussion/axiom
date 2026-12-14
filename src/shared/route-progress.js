@@ -63,6 +63,9 @@ class RouteProgress extends BaseComponent {
           0% { background-position: 100% 0; }
           100% { background-position: -100% 0; }
         }
+        @media (prefers-reduced-motion: reduce) {
+          .bar { animation: none; }
+        }
       </style>
       <div class="bar"></div>
     `;

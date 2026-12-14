@@ -26,6 +26,10 @@ const CSS = `
     animation: ax-spin 0.8s linear infinite; /* motion-gate: allow */
   }
   @keyframes ax-spin { to { rotate: 360deg; } }
+  /* Reduced motion: the open ring stands still; it still says "busy". */
+  @media (prefers-reduced-motion: reduce) {
+    .spinner::after { animation: none; }
+  }
   :host([loading]) .label { opacity: 0; }
   :host([loading]) .spinner { opacity: 1; }
 

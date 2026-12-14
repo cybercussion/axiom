@@ -24,6 +24,10 @@ const CSS = `
     from { translate: -100% 0; }
     to { translate: 250% 0; }
   }
+  /* Reduced motion: a still, full-width, dimmed bar. Busy, and not readable as a value. */
+  @media (prefers-reduced-motion: reduce) {
+    :host([indeterminate]) .fill, :host([data-nan]) .fill { animation: none; width: 100%; opacity: 0.4; }
+  }
 
   /* ===== surface="neu" — inset groove + glowing fill sliver ===== */
   :host([surface="neu"]) .track {

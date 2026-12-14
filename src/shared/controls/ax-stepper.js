@@ -58,6 +58,8 @@ export class AxStepper extends BaseComponent {
         <button class="key" data-dir="-1" aria-label="Decrease" tabindex="-1">${chevron(-1)}</button>
       </div>`;
     this._pill = this.shadowRoot.querySelector('.pill');
+    // Capture ONCE — render() re-runs on reconnect, when the attribute may hold an edit.
+    if (this._defaultValue === undefined) this._defaultValue = this.getAttribute('value');
 
     this._pill.addEventListener('pointerdown', e => {
       const key = e.target.closest('.key');
@@ -85,6 +87,12 @@ export class AxStepper extends BaseComponent {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._stopHold();
+  }
+
+  formResetCallback() {
+    if (this._defaultValue === undefined) return; // not drawn yet: nothing has changed
+    if (this._defaultValue === null) this.removeAttribute('value');
+    else this.setAttribute('value', this._defaultValue);
   }
 
   _bounds() {

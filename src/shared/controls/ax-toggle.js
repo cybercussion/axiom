@@ -85,6 +85,8 @@ export class AxToggle extends BaseComponent {
         <span class="thumb" part="thumb"></span>
       </button>`;
     this._btn = this.shadowRoot.querySelector('button');
+    // Capture ONCE — render() re-runs on reconnect, when the attribute may hold an edit.
+    this._defaultChecked ??= this.checked;
     this._btn.addEventListener('click', () => {
       this.checked = !this.checked;
       this.dispatchEvent(new CustomEvent('change', {
@@ -92,6 +94,10 @@ export class AxToggle extends BaseComponent {
       }));
     });
     this._syncState();
+  }
+
+  formResetCallback() {
+    this.checked = this._defaultChecked ?? this.checked;
   }
 
   _syncState() {
