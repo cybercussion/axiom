@@ -77,11 +77,13 @@ export const gateway = {
     const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
     const url = `${config.API_BASE}${path}`;
 
+    // A body is anything the caller passed: `false` and `0` are JSON values, not "no body".
+    const hasBody = body != null && body !== '';
     const token = await auth.getAccessToken();
     const headers = {
       ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
       // Default to JSON but allow override (e.g. for FormData)
-      ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
+      ...(hasBody && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       'X-App-Version': config.VERSION,
       ...customHeaders
     };
@@ -94,10 +96,9 @@ export const gateway = {
       ...(signal ? { signal } : {})
     };
 
-    if (body) {
-      options.body = (typeof body === 'object' && !(body instanceof FormData))
-        ? JSON.stringify(body)
-        : body;
+    if (hasBody) {
+      // A string is already serialized.
+      options.body = (typeof body === 'string' || body instanceof FormData) ? body : JSON.stringify(body);
     }
 
     const { id, t0 } = begin();

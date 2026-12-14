@@ -10,6 +10,7 @@ import '@shared/controls/ax-slider.js';
 export class NavDock extends BaseComponent {
   async connectedCallback() {
     await this.addExternalStyles(new URL('./navigation.css', import.meta.url).href);
+    if (!this.isConnected) return; // switched away while the styles loaded
     super.connectedCallback();
 
     // Subscribe to route changes to update active state

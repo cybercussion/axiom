@@ -25,6 +25,8 @@ class NavOrchestrator extends BaseComponent {
   }
 
   disconnectedCallback() {
+    super.disconnectedCallback();
+    this._resizeObserver?.disconnect();
     if (this._cleanup) this._cleanup();
   }
 

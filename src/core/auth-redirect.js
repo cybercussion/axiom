@@ -15,7 +15,7 @@ export const REDIRECT_TTL_MS = 30 * 60 * 1000;
 const LANDING_PATHS = ['/', '/login', '/home'];
 
 export function saveRedirect(storage, path, now = Date.now()) {
-  storage.setItem(REDIRECT_KEY, JSON.stringify({ path, at: now }));
+  storage?.setItem(REDIRECT_KEY, JSON.stringify({ path, at: now }));
 }
 
 /**
@@ -37,7 +37,7 @@ export function landingPath(pathname, base = '/') {
  * `landings` adds app-specific sign-in landings (the router passes its loginPath).
  */
 export function takeRedirect(storage, pathname, now = Date.now(), ttlMs = REDIRECT_TTL_MS, base = '/', landings = []) {
-  const raw = storage.getItem(REDIRECT_KEY);
+  const raw = storage?.getItem(REDIRECT_KEY);
   if (raw == null) return null;
   storage.removeItem(REDIRECT_KEY);
   const here = landingPath(pathname, base);

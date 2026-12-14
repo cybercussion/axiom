@@ -97,6 +97,10 @@ const warnUnknown = (key) => {
   log.warn(`state: read of '${key}', which nothing declared and nothing has set — it is undefined. Declare it where your app lives: state.define('${key}', { initial: … }) in app-state.js.`);
 };
 
+// One store per page. A second copy of this module means another build's code was loaded
+// beside this one (a deploy under an open tab); the router checks, and reloads.
+globalThis.__axiomStores = (globalThis.__axiomStores ?? 0) + 1;
+
 export const state = {
   /** @type {StateData} */
   data: new Proxy(store, {

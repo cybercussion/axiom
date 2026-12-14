@@ -18,6 +18,7 @@ const TURNSTILE_STORAGE_KEY = 'turnstile_auth_token';
 class LoginUI extends BaseComponent {
   async setup() {
     await this.addExternalStyles(new URL('./login.css', import.meta.url).href);
+    if (!this.isConnected) return; // left while the styles loaded: not ours to redirect
     // Already signed in? There is nothing to do here.
     if (auth.isAuthenticated()) router.navigate('/home', true);
     this.subscribe('user', (user) => { if (user) router.navigate('/home', true); });

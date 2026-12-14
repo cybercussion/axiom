@@ -4,25 +4,10 @@ import { state } from '@state';
 import { auth } from '@core/auth.js';
 
 export class NavSidebar extends BaseComponent {
-  async connectedCallback() {
+  async setup() {
     await this.addExternalStyles(new URL('./navigation.css', import.meta.url).href);
-    super.connectedCallback();
-
-    // Subscribe to route changes
-    this._cleanup = state.subscribe(({ key, value }) => {
-      if (key === 'route') {
-        this.updateActive(value);
-      }
-      if (key === 'user') {
-        this.render();
-      }
-    });
-
-    this.updateActive(state.data.route);
-  }
-
-  disconnectedCallback() {
-    if (this._cleanup) this._cleanup();
+    this.subscribe('route', (route) => this.updateActive(route));
+    this.subscribe('user', () => this.render());
   }
 
   render() {

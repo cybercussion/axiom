@@ -198,6 +198,9 @@ export class BaseComponent extends HTMLElement {
   //render() { this.shadowRoot.innerHTML = '<slot></slot>'; }
   // The "Brain" version of connectedCallback
   async connectedCallback() {
+    // A subclass that awaits before calling super can get here after it has left the page.
+    if (!this.isConnected) return this._resolveRendered();
+    const life = this._life = {}; // null once disconnected; a new one on reconnect
     mountedComponents.add(this);
     this.setAttribute('data-modality', inputModality);
     // Sync theme
@@ -222,6 +225,7 @@ export class BaseComponent extends HTMLElement {
     let phase = 'setup';
     try {
       if (this.setup) await this.setup();
+      if (this._life !== life) return; // left while setting up: nothing to draw for
       phase = 'render';
       this.render();
       phase = 'onRendered';
@@ -257,6 +261,7 @@ export class BaseComponent extends HTMLElement {
    * @param {(value: any) => void} callback - Function to run on update
    */
   subscribe(targetKey, callback) {
+    if (this._life === null) return; // already disconnected: nothing would ever release it
     const unsub = state.subscribe(({ key, value }) => {
       if (key === targetKey) callback(value);
     });
@@ -267,10 +272,12 @@ export class BaseComponent extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._life = null;
     mountedComponents.delete(this);
     if (this._themeCleanup) this._themeCleanup();
     if (this._unsubscribers) {
       this._unsubscribers.forEach(unsub => unsub());
+      this._unsubscribers = [];
     }
   }
 

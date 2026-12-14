@@ -101,3 +101,46 @@ describe('gateway: failures carry their facts', () => {
     });
   });
 });
+
+// Until 2026-12 these helpers' requests were never inspected: put() sending POST passed the
+// whole suite, and a falsy body (`false`, `0`) left as an empty request.
+describe('gateway: what goes on the wire', () => {
+  const capture = () => {
+    const sent = [];
+    globalThis.fetch = async (url, options) => {
+      sent.push({ url, ...options });
+      return new Response('null', { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    return sent;
+  };
+
+  for (const [helper, verb] of [['get', 'GET'], ['post', 'POST'], ['put', 'PUT'], ['delete', 'DELETE']]) {
+    test(`${helper}() sends ${verb}`, async () => {
+      const sent = capture();
+      await gateway[helper]('/thing');
+      assert.equal(sent[0].method, verb);
+      assert.match(sent[0].url, /\/thing$/);
+      assert.equal('body' in sent[0], false);
+      assert.equal('Content-Type' in sent[0].headers, false, 'no body, no content type');
+    });
+  }
+
+  for (const helper of ['post', 'put']) {
+    for (const body of [false, 0, true, 1, { on: false }, [], '{"raw":1}']) {
+      test(`${helper}(${JSON.stringify(body)}) arrives intact, as JSON`, async () => {
+        const sent = capture();
+        await gateway[helper]('/thing', body);
+        assert.equal(String(sent[0].body), typeof body === 'string' ? body : JSON.stringify(body));
+        assert.equal(sent[0].headers['Content-Type'], 'application/json');
+      });
+    }
+  }
+
+  test('FormData goes out untouched, its content type left to the browser', async () => {
+    const sent = capture();
+    const form = new FormData();
+    await gateway.post('/thing', form);
+    assert.equal(sent[0].body, form);
+    assert.equal('Content-Type' in sent[0].headers, false);
+  });
+});

@@ -7,36 +7,20 @@ class CounterUI extends BaseComponent {
   // focus the host container instead. Parity with the fleet's page components.
   static delegatesFocus = false;
 
-  async connectedCallback() {
-    // 1. Load styles dynamically
-    const cssPath = import.meta.url.replace('.js', '.css');
-    await this.addExternalStyles(cssPath);
+  // Everything fallible goes in setup(): a throw here is contained (the fallback is drawn
+  // and the navigation commits). Awaited before super.connectedCallback(), it would not be.
+  async setup() {
+    await this.addExternalStyles(import.meta.url.replace('.js', '.css'));
 
-    // 2. Initialize global state if missing
-    if (state.data.count === undefined) {
-      state.data.count = 0;
-    }
-
-    // Pre-load API to prevent stutter on first click
+    // Pre-load the API to prevent a stutter on first click
     this.api = await import('./counter-api.js');
 
-    // 3. Render initial HTML
-    super.connectedCallback();
-
-    // 4. Subscribe to state changes using the Proxy's event bus
-    // We return the cleanup function to be called on disconnect (if we implemented it)
-    this._cleanup = state.subscribe(({ key, value }) => {
-      if (key === 'count') {
-        this.updateCount(value);
-      }
-    });
-
-    // 5. Hydrate current state
-    this.updateCount(state.data.count);
+    if (state.data.count === undefined) state.data.count = 0;
+    this.subscribe('count', (value) => this.updateCount(value)); // released on disconnect
   }
 
-  disconnectedCallback() {
-    if (this._cleanup) this._cleanup();
+  onRendered() {
+    this.updateCount(state.data.count);
   }
 
   render() {

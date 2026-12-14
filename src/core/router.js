@@ -52,6 +52,16 @@ const VT_STALL_MS = 1000;
  */
 const looksLikeFile = (pathname) => /\.[a-z0-9]+$/i.test(pathname.slice(pathname.lastIndexOf('/') + 1));
 
+/**
+ * Web storage is a convenience here, never a condition: with cookies blocked the property
+ * itself throws, and a full quota throws on write. Either one used to fail the navigation.
+ * @template T @param {() => T} use @returns {T|null}
+ */
+const tryStorage = (use) => { try { return use(); } catch { return null; } };
+
+/** This build's `?v=…`, or '' from source. Undeclared routes carry it: the build cannot stamp them. */
+const BUILD = new URL(import.meta.url).search;
+
 export const router = {
   _activeTransition: null,
   _currentController: null,
@@ -113,7 +123,7 @@ export const router = {
     // Resumed only on a sign-in landing and while fresh (auth-redirect.js) — a
     // destination saved by an abandoned sign-in must not hijack a later deep link.
     const pendingRedirect = auth.isAuthenticated()
-      ? takeRedirect(localStorage, location.pathname, Date.now(), undefined, this.base, [this.loginPath])
+      ? tryStorage(() => takeRedirect(localStorage, location.pathname, Date.now(), undefined, this.base, [this.loginPath]))
       : null;
     if (pendingRedirect) {
       log.info(`Auth sequence complete. Resuming destination: ${pendingRedirect}`);
@@ -354,7 +364,7 @@ export const router = {
         if (!config) {
           // Dynamic Feature Loading (Zero-Build)
           // We assume the feature structure matches the slug, e.g. features/foo/foo.js
-          config = { path: `@features/${slug}/${slug}.js` };
+          config = { path: `@features/${slug}/${slug}.js${BUILD}` };
         }
 
         // Route Guard Check
@@ -369,7 +379,7 @@ export const router = {
             // Save the NORMALIZED path: nav links use relative hrefs (href="dashboard"),
             // and only a leading-slash app path is ever resumed.
             if (!auth.isAuthenticated()) {
-              saveRedirect(localStorage, `${cleanPath || '/'}${queryPart}${hashPart}`);
+              tryStorage(() => saveRedirect(localStorage, `${cleanPath || '/'}${queryPart}${hashPart}`));
             }
             state.notify('Authentication Required', 'warning');
 
@@ -397,6 +407,7 @@ export const router = {
         ]);
 
         if (signal.aborted || navigationId !== this._activeNavId) return;
+        if (this._reloadForNewBuild()) return;
 
         const queryObject = Object.fromEntries(new URLSearchParams(queryString));
 
@@ -457,7 +468,7 @@ export const router = {
         // middle of it. Reconciled from a downstream project; axiom carried this one.
         let targetY = 0;
         if (!push) {
-          targetY = parseInt(sessionStorage.getItem(`scroll_${location.pathname}`) || '0', 10);
+          targetY = parseInt(tryStorage(() => sessionStorage.getItem(`scroll_${location.pathname}`)) || '0', 10);
         }
 
         // One double-frame: the first lets layout resolve, the second commits
@@ -720,8 +731,26 @@ export const router = {
     return false;
   },
 
+  /**
+   * The route just loaded brought its own store: a newer build was deployed under this tab.
+   * Load the page whole (its URL is already in the address bar). Once per tab per minute, so
+   * a mismatch that a reload does not cure still shows the page; without storage, not at all.
+   */
+  _reloadForNewBuild() {
+    if (!(globalThis.__axiomStores > 1)) return false;
+    const now = Date.now();
+    const first = tryStorage(() => {
+      const last = Number(sessionStorage.getItem('axiom_rebuild'));
+      sessionStorage.setItem('axiom_rebuild', String(now));
+      return now - last > 60_000;
+    });
+    if (first) location.reload();
+    else log.warn('[Router] Two builds loaded: state is split');
+    return !!first;
+  },
+
   _saveScroll(path) {
     const y = window.scrollY || document.documentElement.scrollTop;
-    sessionStorage.setItem(`scroll_${path}`, y);
+    tryStorage(() => sessionStorage.setItem(`scroll_${path}`, y));
   }
 };
