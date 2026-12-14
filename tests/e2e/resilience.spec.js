@@ -156,6 +156,14 @@ test('a mismatch a reload does not cure is reloaded once, then shown', async ({ 
   await expect(page.locator('#app-container > counter-ui .count-display')).toHaveText('0');
   await page.waitForTimeout(800);
   expect(documents).toBe(1);
+  // Nor later: a project whose copies never match must not reload on every visit.
+  await page.evaluate(() => { const real = Date.now; Date.now = () => real() + 3_600_000; });
+  await navigate(page, '/dashboard');
+  await expect(page.locator('#app-container > dashboard-ui')).toBeAttached();
+  await navigate(page, '/counter');
+  await expect(page.locator('#app-container > counter-ui .count-display')).toHaveText('0');
+  await page.waitForTimeout(500);
+  expect(documents).toBe(1);
 });
 
 test('a form reset restores every control to what the page declared', async ({ page }) => {

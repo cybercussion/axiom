@@ -733,16 +733,15 @@ export const router = {
 
   /**
    * The route just loaded brought its own store: a newer build was deployed under this tab.
-   * Load the page whole (its URL is already in the address bar). Once per tab per minute, so
-   * a mismatch that a reload does not cure still shows the page; without storage, not at all.
+   * Load the page whole (its URL is already in the address bar). Once per build per
+   * tab, so a mismatch a reload does not cure still shows the page; without storage, not at all.
    */
   _reloadForNewBuild() {
     if (!(globalThis.__axiomStores > 1)) return false;
-    const now = Date.now();
     const first = tryStorage(() => {
-      const last = Number(sessionStorage.getItem('axiom_rebuild'));
-      sessionStorage.setItem('axiom_rebuild', String(now));
-      return now - last > 60_000;
+      const seen = sessionStorage.getItem('axiom_rebuild') === BUILD;
+      sessionStorage.setItem('axiom_rebuild', BUILD);
+      return !seen;
     });
     if (first) location.reload();
     else log.warn('[Router] Two builds loaded: state is split');

@@ -9,7 +9,7 @@ Two independent reviews scored what the first three had not. Every finding was r
 **Core and `BaseComponent`** — take these together:
 - **Fixed:** blocked session storage turned every valid route into the 404, and a full quota stopped navigation. Storage is now best-effort in the router.
 - **Fixed:** `gateway` sent an empty request for `false` and `0`.
-- **Fixed:** a deploy under an open tab gave the next lazy route a second state store. The router notices and reloads the page, at most once a minute. Undeclared routes now carry the build's `?v=`.
+- **Fixed:** a deploy under an open tab gave the next lazy route a second state store. The router notices and reloads the page, at most once per build per tab. Undeclared routes now carry the build's `?v=`.
 - **Fixed:** an element that left the page during `setup()` went on to render and subscribe, for good. `setup()` is now the last thing that runs for it.
 
 **Features and controls:**
