@@ -610,7 +610,8 @@ export async function processFile(srcPath, distPath) {
       code = stampRoutePaths(code, BUILD_ID, NAMESPACE_MAP, shipsModule);
 
       const result = await minify(code, { module: true });
-      if (result.code) {
+      // '' is a real result: a module that is only comments minifies to nothing.
+      if (typeof result.code === 'string') {
         fs.writeFileSync(distPath, result.code, 'utf8');
         minified = Buffer.byteLength(result.code, 'utf8');
       } else {

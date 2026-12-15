@@ -233,8 +233,10 @@ export class BaseComponent extends HTMLElement {
     } catch (error) {
       this._contain(error, phase);
     } finally {
-      // Signal to the router that the house is built — or safely condemned.
-      this._resolveRendered();
+      // Signal to the router that the house is built — or safely condemned. A stale
+      // lifecycle (moved while setting up) leaves that to the live one, unless the
+      // element is gone and no other lifecycle will ever run.
+      if (this._life === life || this._life === null) this._resolveRendered();
     }
   }
 

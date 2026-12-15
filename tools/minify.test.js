@@ -198,6 +198,16 @@ test('a module that will not minify fails the build instead of shipping as it is
   assert.equal(fs.existsSync(out), false);
 });
 
+test('a module that is only comments minifies to an empty file, not a build failure', async (t) => {
+  // Regression (found by a downstream project, 2026-12-15): Terser returns '' for it, which the build read as a failure.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'axiom-build-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const src = path.join(dir, 'types.js'), out = path.join(dir, 'out.js');
+  fs.writeFileSync(src, '/** @typedef {{ id: string }} Thing */\n// nothing to run\n');
+  await processFile(src, out);
+  assert.equal(fs.readFileSync(out, 'utf8'), '');
+});
+
 test('rootAssets finds the files index.html and the manifest name at the root', () => {
   const html = '<link rel="icon" href="favicon.png"><link rel="manifest" href="/manifest.json"><a href="home">h</a>'
     + '<script src="src/app.js"></script><link href="https://x.test/y.png"><img src="/favicon.png">';

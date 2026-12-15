@@ -110,6 +110,37 @@ test('a nav removed while its stylesheet loads never subscribes', async ({ page 
   expect(await themeWritesToDetached(page)).toEqual({});
 });
 
+test('a component moved while it sets up is not reported rendered until its new setup draws', async ({ page }) => {
+  // Regression (found by a downstream project, 2026-12-15): the first, stale lifecycle resolved `rendered`
+  // from its `finally`, so the router committed a page that had not drawn yet.
+  await open(page, '/', 'home-ui');
+  expect(await page.evaluate(async () => {
+    const { BaseComponent } = await import('/src/shared/base-component.js');
+    const gates = [];
+    customElements.define('moved-while-setting-up', class extends BaseComponent {
+      setup() { return new Promise((r) => gates.push(r)); }
+      render() { this.shadowRoot.textContent = 'drawn'; }
+    });
+    const tick = () => new Promise((r) => setTimeout(r, 50));
+    const el = document.createElement('moved-while-setting-up');
+    let resolved = false;
+    el.rendered.then(() => { resolved = true; });
+    document.body.append(el);
+    await tick();
+    el.remove();
+    document.body.append(el);
+    await tick();
+    gates[0]();                       // the stale lifecycle finishes setting up
+    await tick();
+    const early = resolved;
+    gates[1]();                       // the live one finishes and draws
+    await el.rendered;
+    const drawn = el.shadowRoot.textContent;
+    el.remove();
+    return { gates: gates.length, early, drawn };
+  })).toEqual({ gates: 2, early: false, drawn: 'drawn' });
+});
+
 test('signing in after leaving /login early does not pull you off your page', async ({ page }) => {
   let release;
   const held = new Promise((r) => { release = r; });
