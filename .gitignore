@@ -39,3 +39,6 @@ tools/.temp/
 .rift/
 # Fleet-internal notes: this repo is public. Never track these.
 docs/private/
+
+# agent worktrees (Claude Code)
+.claude/worktrees/
