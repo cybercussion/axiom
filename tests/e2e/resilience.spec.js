@@ -171,7 +171,11 @@ const nextBuild = async (route) => {
 test('a page from a newer build is loaded whole, never beside a second store', async ({ page }) => {
   await open(page, '/', 'home-ui');
   await page.evaluate(() => { window.__oldDocument = true; });
-  await page.route('**/features/counter/counter.js*', nextBuild, { times: 1 });
+  // One-shot by hand, not `{ times: 1 }`: an expiring route turns interception off as its
+  // handler returns, which is the moment counter.js asks for state.js?v=next. ~1 in 10
+  // runs under load, that request was paused and never released (Playwright 1.63, Chromium).
+  let served = 0;
+  await page.route('**/features/counter/counter.js*', (route) => (served++ ? route.continue() : nextBuild(route)));
   await navigate(page, '/counter');
   await page.waitForFunction(() => !window.__oldDocument);
   await settled(page, 'counter-ui');
