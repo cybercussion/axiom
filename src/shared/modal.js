@@ -130,6 +130,11 @@ export class AxiomModal extends BaseComponent {
           font-size: var(--text-xl);
           cursor: pointer;
           padding: 0.25rem 0.5rem;
+          min-width: 44px; /* tap target, as for every control */
+          min-height: 44px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
           border-radius: 8px;
           line-height: 1;
           transition: background var(--duration-fast) var(--ease-out-soft), color var(--duration-fast) var(--ease-out-soft);
@@ -165,12 +170,12 @@ export class AxiomModal extends BaseComponent {
         /* Mobile / Compact Mode: Stack buttons */
         @media (max-width: 480px) {
           footer {
-            flex-direction: column-reverse; /* Primary action (usually last) moves to top */
+            flex-direction: column; /* not column-reverse: the order on screen must match Tab order (WCAG 2.4.3) */
             align-items: stretch;
           }
 
-          /* Force slotted buttons to full width */
-          ::slotted(*) {
+          /* Action buttons go full width; body content keeps its own */
+          ::slotted([slot="actions"]) {
             width: 100%;
             justify-content: center;
           }

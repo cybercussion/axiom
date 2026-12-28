@@ -227,3 +227,31 @@ test('after a click into a frame, Tab from the page resumes after the frame', as
   await page.keyboard.press('Tab');
   expect(await focusedId(page)).toBe('b2');
 });
+
+test('on a phone the modal stacks its actions in Tab order, leaves the body alone, and gives the close a 44px target', async ({ page }) => {
+  // Regression (found by a downstream project, 2026-12-28): the footer used column-reverse, so the
+  // visual order ran opposite to Tab order (WCAG 2.4.3); `::slotted(*)` also stretched body content.
+  await page.setViewportSize({ width: 400, height: 800 });
+  await home(page);
+  await page.evaluate(async () => {
+    await import('/src/shared/modal.js');
+    const m = document.createElement('axiom-modal');
+    m.id = 'pm';
+    m.innerHTML = '<button id="inbody">In body</button><button slot="actions" id="cancel">Cancel</button><button slot="actions" id="del">Delete</button>';
+    document.body.append(m);
+  });
+  await page.waitForFunction(() => document.getElementById('pm')?.shadowRoot?.querySelector('dialog'));
+  await page.evaluate(() => document.getElementById('pm').open());
+  await expect(page.locator('#pm')).toHaveAttribute('open', '');
+  const box = async (sel) => page.locator(sel).boundingBox();
+  const cancel = await box('#cancel'), del = await box('#del'), inbody = await box('#inbody');
+  expect(cancel.y).toBeLessThan(del.y); // first in Tab order is first on screen
+  expect(inbody.width).toBeLessThan(cancel.width); // body content keeps its own width
+  // Layout size, not the box on screen: the dialog is still scaling in from its open transition.
+  const close = await page.locator('#pm').evaluate((m) => {
+    const b = m.shadowRoot.querySelector('.close-btn');
+    return { width: b.offsetWidth, height: b.offsetHeight };
+  });
+  expect(close.width).toBeGreaterThanOrEqual(44);
+  expect(close.height).toBeGreaterThanOrEqual(44);
+});
