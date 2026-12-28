@@ -1,6 +1,9 @@
 import { BaseComponent } from './base-component.js';
 import { state } from '@state';
 
+/** The types toast.css styles (state.js `Notification`); anything else shows as info. */
+const TYPES = new Set(['info', 'success', 'warning', 'error']);
+
 class ToastManager extends BaseComponent {
   constructor() {
     super();
@@ -22,7 +25,8 @@ class ToastManager extends BaseComponent {
 
   createToastElement(note) {
     const el = document.createElement('div');
-    el.className = `toast ${note.type}`;
+    // An allowlist, not the raw type: 'info exiting' would add the exit class and hide the toast.
+    el.className = `toast ${TYPES.has(note.type) ? note.type : 'info'}`;
     el.dataset.id = note.id;
     // textContent, never markup. notify() is public API: a consumer passing an
     // API error message or anything URL-derived must get text on screen, not a

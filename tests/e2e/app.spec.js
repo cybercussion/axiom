@@ -331,6 +331,18 @@ test('an ancestor can own a component failure — preventDefault on axiom:compon
   await expect(page.locator('counter-ui .axiom-component-error')).toHaveCount(0);
 });
 
+test('notify() with an unknown type gets the info style, never extra classes', async ({ page }) => {
+  // Regression (found by a downstream project, 2026-12-28): the type went into className raw,
+  // so 'info exiting' added the exit class and hid the toast.
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const { state } = await import('/src/core/state.js');
+    state.notify('typed', 'info exiting', 0);
+  });
+  const toast = page.locator('toast-manager .toast').filter({ hasText: 'typed' });
+  await expect(toast).toHaveAttribute('class', 'toast info');
+});
+
 test('notify() renders a markup payload as text (6564943)', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(async () => {
