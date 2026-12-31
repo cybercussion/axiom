@@ -6,6 +6,8 @@ What changed in the runtime the fleet copies: `src/core/`, `src/shared/base-comp
 
 Development only; production behaves as before.
 
+**Take with it, if you keep them:** `tests/core/state.test.js` (the old one writes inside held state, so it now throws), the new `tests/core/state-frozen.test.js`, and `types/core/state.d.ts` (or run `npm run types`).
+
 - **Added:** a write inside a held state value throws. `state.data.list[0] = x` used to do nothing, quietly; the store now freezes the plain objects and arrays it holds when `ENV` is not `production`. **When you take this, run your app locally:** code that changes an object after storing it, or sorts a held array in place, throws where it used to go unnoticed. Copy first (`toSorted()`, `{ ...value }`).
 - **Added:** `state.mutate()` rejects a function payload. It takes the changed fields; a function was stored as the data. The REST and GraphQL guides taught the function form and are corrected.
 

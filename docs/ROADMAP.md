@@ -20,7 +20,8 @@ prose to interpret. The runtime stays small enough to read in one sitting.
    *Done when:* an agent can look up a control's attributes and events without reading its source.
    *With it:* version the shared files projects also copy (`modal.js`, `motion.js`, `toast-manager.js`, `theme.css`,
    `tools/create-feature.js`) as a second list in `core.json` with its own version. Additive: `files` and the core's
-   version keep their meaning, so a `core.json` already copied stays valid.
+   version keep their meaning, so a `core.json` already copied stays valid. `--against` also reports the core's tests
+   (`tests/core/`), without failing on them: a copy may keep its own, but an old test can break on a new core.
 2. **Escaping by default.** An `html` tagged template that escapes what it interpolates, then Trusted Types in the
    CSP so the browser refuses a raw `innerHTML`. 52 assignments in 38 files move over.
    *Done when:* the production CSP carries `require-trusted-types-for 'script'` and the browser suite passes.
