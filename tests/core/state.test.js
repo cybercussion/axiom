@@ -231,12 +231,13 @@ describe('update() — the supported way to change nested data', () => {
   // keys, never mutations inside the objects they hold. update() makes the
   // immutable change the easy one to write.
 
-  test('characterization: mutating inside a held object does NOT notify', () => {
+  test('characterization: mutating inside a held instance does NOT notify', () => {
     const key = freshKey('shallow');
-    state.set(key, { name: 'A' });
+    // A Map: plain objects and arrays throw instead in development (state-frozen.test.js).
+    state.set(key, new Map());
     const seen = [];
     const off = state.subscribe(({ key: k, value }) => { if (k === key) seen.push(value); });
-    state.data[key].name = 'B';
+    state.data[key].set('name', 'B');
     off();
     assert.deepEqual(seen, [], 'this is the documented rule, pinned so it cannot drift silently');
   });
@@ -264,12 +265,12 @@ describe('update() — the supported way to change nested data', () => {
   test('returning the SAME object (mutated in place) warns instead of pretending it worked', async () => {
     const { log } = await import('@core/logger.js');
     const key = freshKey('inplace');
-    state.set(key, { name: 'A' });
+    state.set(key, new Map());
     const warnings = [];
     const original = log.warn;
     log.warn = (...args) => warnings.push(args.join(' '));
     try {
-      state.update(key, (u) => { u.name = 'B'; return u; });
+      state.update(key, (m) => m.set('name', 'B'));
     } finally {
       log.warn = original;
     }

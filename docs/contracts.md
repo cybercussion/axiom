@@ -35,6 +35,7 @@ Each primitive below lists the same eight things: **inputs · outputs · lifecyc
 | **Cancellation** | `query(key, fetcher, ttl, { signal })`: an aborted query writes no result — not its data, not an error — restores the value from before it if nothing else wrote the key, and rejects with an `AbortError`. `mutate` is not cancellable; it settles with its remote task. |
 | **Ordering** | Subscribers run synchronously, in subscription order, once per changed top-level key. Setting a key to the identical value notifies nobody. Concurrent mutations on one key fold in issue order: the result is the initial value plus every successful change, in the order they were issued. |
 | **Extension points** | `define()` for application keys, with any `{ getItem, setItem, removeItem }` storage. |
+| **In development** | `ENV` other than `production`: what the store holds is frozen (plain objects and arrays, at any depth), so a write inside it throws a `TypeError`. That includes the object you passed in. Not frozen: class instances and what a `Map` or `Set` contains, and objects from another frame. The throw needs strict mode, which every ES module is in. `mutate` rejects a function payload. Production does neither. |
 | **Not supported** | Nested reactivity — use `update()`. Transactions across keys. Derived subscriptions beyond `select()`. Undo history. |
 | **Tested by** | `tests/core/state*.test.js`, `tests/core/cancellation.test.js`; `tests/core/state-fuzz.test.js` holds the fold rule for 2,000 random sequences per run (50,000 checked) |
 

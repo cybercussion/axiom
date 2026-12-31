@@ -97,6 +97,22 @@ const warnUnknown = (key) => {
   log.warn(`state: read of '${key}', which nothing declared and nothing has set — it is undefined. Declare it where your app lives: state.define('${key}', { initial: … }) in app-state.js.`);
 };
 
+// State is shallow, so a write INSIDE a held value notifies nobody. In development
+// the store freezes what it holds — plain objects and arrays, all the way down — and
+// that write is a TypeError on the line that made it. Instances (a Map, a Date, a
+// class) are left alone. Production freezes nothing and pays nothing.
+const frozen = new WeakSet();
+const hold = !DEV ? (v) => v : (v) => {
+  if (v === null || typeof v !== 'object' || frozen.has(v)) return v;
+  const proto = Object.getPrototypeOf(v);
+  if (proto !== Object.prototype && proto !== Array.prototype && proto !== null) return v;
+  frozen.add(Object.freeze(v));
+  // Descriptors, not values: freezing must not run a getter.
+  for (const d of Object.values(Object.getOwnPropertyDescriptors(v))) hold(d.value);
+  return v;
+};
+Object.values(store).forEach(hold);
+
 // One store per page. A second copy of this module means another build's code was loaded
 // beside this one (a deploy under an open tab); the router checks, and reloads.
 globalThis.__axiomStores = (globalThis.__axiomStores ?? 0) + 1;
@@ -109,7 +125,7 @@ export const state = {
     ...(config.ENV !== 'production' ? { get(target, key) { warnUnknown(key); return target[key]; } } : {}),
     set(target, key, value) {
       if (target[key] === value) return true;
-      target[key] = value;
+      target[key] = hold(value);
 
       const p = persisted.get(key);
       if (p) {
@@ -162,7 +178,7 @@ export const state = {
         try { value = parse(raw); } catch { value = initial; } // corrupt entry -> default
       }
     }
-    store[key] = value; // direct: declaring must not write the default back
+    store[key] = hold(value); // direct: declaring must not write the default back
     announce(key, value);
     return value;
   },
@@ -177,6 +193,7 @@ export const state = {
    * Functional update — the supported way to change NESTED data.
    * state.data is shallowly reactive: `state.data.user.name = 'x'` mutates the
    * held object in place, the Proxy never sees a set, and nothing re-renders.
+   * (In development that line throws: the store freezes what it holds.)
    * Return the next value instead of mutating the current one:
    *     state.update('user', u => ({ ...u, name: 'x' }))
    * @template T
@@ -268,7 +285,8 @@ export const state = {
    * Optimistic Mutation
    * Updates local state immediately, then runs the remote task. Safe to call
    * again on the same key while an earlier call is still in flight — see the
-   * ledger at the top of this file. Resolves (never rejects) once THIS write has
+   * ledger at the top of this file. Resolves (never rejects, but for a function
+   * payload in development) once THIS write has
    * settled; a failure is reported through notify() and the log.
    *
    * Contract: a failure removes exactly its own change. It never restores a
@@ -279,6 +297,9 @@ export const state = {
    * @returns {Promise<void>}
    */
   async mutate(key, payload, remoteTask) {
+    if (DEV && typeof payload === 'function') {
+      throw new TypeError(`state.mutate('${key}'): the payload is a function, which would be stored as the data. Pass the changed fields — { field } merges into the current data.`);
+    }
     let ledger = ledgers.get(key);
     if (ledger) this._rebase(key, ledger);
     else {

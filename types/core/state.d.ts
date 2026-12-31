@@ -37,6 +37,7 @@ export namespace state {
      * Functional update — the supported way to change NESTED data.
      * state.data is shallowly reactive: `state.data.user.name = 'x'` mutates the
      * held object in place, the Proxy never sees a set, and nothing re-renders.
+     * (In development that line throws: the store freezes what it holds.)
      * Return the next value instead of mutating the current one:
      *     state.update('user', u => ({ ...u, name: 'x' }))
      * @template T
@@ -66,7 +67,8 @@ export namespace state {
      * Optimistic Mutation
      * Updates local state immediately, then runs the remote task. Safe to call
      * again on the same key while an earlier call is still in flight — see the
-     * ledger at the top of this file. Resolves (never rejects) once THIS write has
+     * ledger at the top of this file. Resolves (never rejects, but for a function
+     * payload in development) once THIS write has
      * settled; a failure is reported through notify() and the log.
      *
      * Contract: a failure removes exactly its own change. It never restores a

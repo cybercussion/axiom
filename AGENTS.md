@@ -17,9 +17,12 @@ build with it through them.** So a rule belongs in a check or an error message b
 | Regenerate `types/` after changing a public signature | `npm run types` |
 | Compare a project's copy of the core with this one | `node tools/core.js --against <project dir>` (JSON) |
 
+**State is shallow.** `state.data.user.name = 'x'` and `state.data.list.push(y)` notify nobody in production and
+throw in development (`Cannot assign to read only property…`, `object is not extensible`). Use
+`state.update('list', (l) => l.with(0, y))`: return a new value, never the old one changed.
+A write inside a held `Map`, `Set` or class instance stays silent everywhere.
+
 **Mistakes that fail silently. Nothing throws, so know them:**
-- **State is shallow.** `state.data.user.name = 'x'` and `state.data.list[0] = y` notify nobody. Use
-  `state.update('list', (l) => l.with(0, y))`: return a new value, never the old one changed.
 - **`subscribe()` hears changes, not the current value.** Read `state.get(key)` for the first draw.
 - **Set up in `setup()`, not `connectedCallback()`.** Overriding `connectedCallback()` without `super` skips the
   theme, `render()` and error containment. Subscribe with `this.subscribe()`; it is released for you.

@@ -74,15 +74,10 @@ import { state } from '@state';
 const updateUserApi = (id, data) => gateway.put(`/users/${id}`, data);
 
 function onNameChange(userId, newName) {
-  state.mutate('currentUser', (current) => {
-    // 1. Optimistic Update (Immediate)
-    // Return what you expect the new state to look like
-    return { ...current, name: newName };
-  }, async () => {
-    // 2. Network Request (Background)
-    // Must return the final confirmed data from server
-    return updateUserApi(userId, { name: newName });
-  });
+  // 1. Shown at once: the changed fields, merged into the current data. An object, not a function.
+  // 2. The request. If it throws, this change (and only this one) is removed. What it returns is
+  //    not stored: set the key yourself if the server sends back something different.
+  state.mutate('currentUser', { name: newName }, () => updateUserApi(userId, { name: newName }));
 }
 ```
 

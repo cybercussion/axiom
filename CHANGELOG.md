@@ -2,6 +2,13 @@
 
 What changed in the runtime the fleet copies: `src/core/`, `src/shared/base-component.js`, and the `tools/` that ship with them. Versioning policy: [docs/contracts.md](docs/contracts.md#versioning). The version is in `core.json`; `node tools/core.js --against <project>` compares a copy.
 
+## 1.1.0 — 2026-12-31
+
+Development only; production behaves as before.
+
+- **Added:** a write inside a held state value throws. `state.data.list[0] = x` used to do nothing, quietly; the store now freezes the plain objects and arrays it holds when `ENV` is not `production`. **When you take this, run your app locally:** code that changes an object after storing it, or sorts a held array in place, throws where it used to go unnoticed. Copy first (`toSorted()`, `{ ...value }`).
+- **Added:** `state.mutate()` rejects a function payload. It takes the changed fields; a function was stored as the data. The REST and GraphQL guides taught the function form and are corrected.
+
 ## 1.0.0 — 2026-12-31
 
 The first numbered version: the core as it stood, with no code change. It includes everything listed below, which accumulated before the core had numbers.

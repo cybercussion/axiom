@@ -75,14 +75,9 @@ const UPDATE_AVATAR = `
 `;
 
 function onAvatarUpload(newUrl) {
-  state.mutate('current-user', (current) => {
-    // 1. Optimistic Update
-    // Return the shape you EXPECT the server to return, or the new state
-    return { ...current, avatar: newUrl };
-  }, async () => {
-    // 2. The Real Network Request
-    return gql(UPDATE_AVATAR, { url: newUrl });
-  });
+  // 1. Shown at once: the changed fields, merged into the current data. An object, not a function.
+  // 2. The request. If it throws, this change (and only this one) is removed.
+  state.mutate('current-user', { avatar: newUrl }, () => gql(UPDATE_AVATAR, { url: newUrl }));
 }
 ```
 
