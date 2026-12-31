@@ -1,5 +1,9 @@
 # Production hardening review — 2026-09-05
 
+> **Historical: do not work from this list.** It describes the code of 2026-09-05. Several findings were fixed
+> afterwards, among them the missing CSP, the OAuth `state` and concurrent token refresh. For the current model
+> read [SECURITY.md](../SECURITY.md) and [contracts.md](contracts.md).
+
 ## Scope and method
 
 Focused review of the browser core (`auth`, `router`, `gateway`, `state`), build/release path, and delivery headers. This was a code review, not a penetration test or an audit of the API/identity-provider configuration.

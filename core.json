@@ -1,0 +1,16 @@
+{
+  "name": "axiom-core",
+  "version": "1.0.0",
+  "files": {
+    "src/core/announce.js": "57793706e9c9850cfe13f95f3f032f72e826fc604417a7a1eb9abe8c31ef06c8",
+    "src/core/auth-redirect.js": "1ed92dd666d631aa0fe71d4378ab29898a89c79e3f96337a101457f7dcf26ae5",
+    "src/core/focus-order.js": "393f2c8cf60e47a6cbbaacff3628cd51784e1afb8a57149c2f5821f0dcaa18ab",
+    "src/core/focus-walker.js": "36f62b81d1cd126024a1bf83054eaaa289128cf361199746ee602d6294078ce0",
+    "src/core/gateway.js": "9d8ddd1b65b03b95fec45f50de504889c2a6607556b8e98076a12ed574e1899d",
+    "src/core/logger.js": "daf9325dc814faa2efbc6d9c9dc16bb15c20ac5a758f2c627a09db50f44bbccd",
+    "src/core/observe.js": "710eca332ff9b00c1cc4a11475fded20abff20751c86342ef5b203f51af6ccc5",
+    "src/core/router.js": "fa26933f31bea095d045811de5065406e77ca8de8f2064b16ac0ce3dd60d0a0c",
+    "src/core/state.js": "37ea9976e0f21432608d4c9943803b61dc7ee65d8776c647c832cce6f3bfc93a",
+    "src/shared/base-component.js": "a0690cb55b4e16558842f9ccda15ad74841fb05b2025aa37609c8b304ef21edc"
+  }
+}

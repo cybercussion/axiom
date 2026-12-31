@@ -26,11 +26,9 @@ export function connect() {
     // The UI updates automatically.
     
     if (type === 'STOCK_UPDATE') {
-       // If you have a list, find and update
-       const index = state.data.stocks.findIndex(s => s.id === payload.id);
-       if (index !== -1) {
-         state.data.stocks[index] = payload; 
-       }
+       // Return a NEW list. Writing to state.data.stocks[i] changes the array in
+       // place, and state is shallow: no subscriber would hear it.
+       state.update('stocks', (stocks) => stocks.map((s) => (s.id === payload.id ? payload : s)));
     }
     
     if (type === 'CHAT_MESSAGE') {
@@ -48,14 +46,24 @@ Your components don't even need to know WebSockets exist. They just subscribe to
 ```javascript
 // src/features/ticker/ticker.js
 import { BaseComponent } from '@shared/base-component.js';
+import { state } from '@state';
 
 class StockTicker extends BaseComponent {
-  connectedCallback() {
+  setup() {
     // This component updates whenever 'stocks' changes.
     // It doesn't care if it came from REST, GraphQL, or a Socket.
-    this.subscribe('stocks', (stocks) => {
-      this.render(stocks);
-    });
+    this.subscribe('stocks', () => this.render());
+  }
+
+  render() {
+    // subscribe() hears changes only, so read the current value here.
+    const list = document.createElement('ul');
+    for (const { id, price } of state.get('stocks') ?? []) {
+      const item = document.createElement('li');
+      item.textContent = `${id}: ${price}`;
+      list.append(item);
+    }
+    this.shadowRoot.replaceChildren(list);
   }
 }
 ```

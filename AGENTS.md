@@ -1,3 +1,38 @@
+# Axiom — for the agent working here
+
+Axiom is a client-side app runtime made of browser primitives: ES modules, import maps, Custom Elements,
+a `Proxy` store. Zero runtime dependencies, no build step to run it. **Agents are its first users; people
+build with it through them.** So a rule belongs in a check or an error message before it belongs in prose.
+
+**Read first:** `docs/contracts.md` (what the runtime guarantees and what it does not support), then
+`docs/CONTROLS.md` (every `ax-*` control). `types/` is the same contract, machine-readable. What comes next:
+`docs/ROADMAP.md`.
+
+| To | Run |
+|---|---|
+| Serve it | `node tools/serve.js` (prints the URL) |
+| Add a feature | `npm run feature <name>`, then register it in `src/app-routes.js` |
+| Check a change | `npm test && npm run lint && npm run build && node tools/weigh.js --check` |
+| Check it in browsers | `AXIOM_ENGINES=chromium,webkit,firefox npm run e2e` (Chromium only without the variable) |
+| Regenerate `types/` after changing a public signature | `npm run types` |
+| Compare a project's copy of the core with this one | `node tools/core.js --against <project dir>` (JSON) |
+
+**Mistakes that fail silently. Nothing throws, so know them:**
+- **State is shallow.** `state.data.user.name = 'x'` and `state.data.list[0] = y` notify nobody. Use
+  `state.update('list', (l) => l.with(0, y))`: return a new value, never the old one changed.
+- **`subscribe()` hears changes, not the current value.** Read `state.get(key)` for the first draw.
+- **Set up in `setup()`, not `connectedCallback()`.** Overriding `connectedCallback()` without `super` skips the
+  theme, `render()` and error containment. Subscribe with `this.subscribe()`; it is released for you.
+- **`innerHTML` is not escaped.** Put text in with `textContent`, or pass every value through `this._esc()`.
+- **Import by alias** (`@state`, `@core/`, `@shared/`), never by a second path to the same file: two URLs are
+  two stores.
+
+**Changing the core** (`src/core/`, `src/shared/base-component.js`): other projects run copies of it. Write the
+failing test first, add a `CHANGELOG.md` entry, then `node tools/core.js --write <next version>`; `npm test` fails
+until you do. Major: something in `types/` or `contracts.md` was removed or narrowed. Minor: added. Patch: fixed.
+
+**This repository is public.** Do not name downstream projects in it; `npm test` checks. A push to `main` deploys.
+
 <!-- ratchet:start — paste this block into your AGENTS.md (Codex / Cursor / Gemini / Antigravity / any runtime that reads AGENTS.md) -->
 ## Friction telemetry — ratchet
 

@@ -14,7 +14,7 @@ Axiom is a small application runtime built from what browsers already ship: ES m
 | Runtime dependencies | <!-- claim:runtime-deps -->0<!-- /claim --> |
 | Runtime core (`src/core/` + `BaseComponent`) | <!-- claim:core-lines -->~2,800<!-- /claim --> lines · <!-- claim:core-brotli-kb -->~15<!-- /claim --> KB Brotli as shipped, held under a 15.5 KB budget |
 | Built-in UI controls | <!-- claim:controls -->25<!-- /claim --> |
-| The entire app, every feature and every control, minified and compressed per file as a browser fetches it | <!-- claim:gzip-kb -->~87<!-- /claim --> KB gzip · <!-- claim:brotli-kb -->~73<!-- /claim --> KB Brotli |
+| The entire app, every feature and every control, minified and compressed per file as a browser fetches it | <!-- claim:gzip-kb -->~93<!-- /claim --> KB gzip · <!-- claim:brotli-kb -->~78<!-- /claim --> KB Brotli |
 | Browser floor | Chrome/Edge 111+, Safari 16.4+, Firefox 113+ (import maps, `adoptedStyleSheets`, `ElementInternals`, `color-mix()`) · tested in Chromium, WebKit and Firefox on every deploy |
 
 ---
@@ -188,7 +188,7 @@ npm run build                                                        # Terser + 
 node tools/csp.js dist/index.html --write --config axiom-config.js   # then add the Content-Security-Policy
 ```
 
-That turns <!-- claim:source-kb -->~390<!-- /claim --> KB of source JS + CSS into <!-- claim:minified-kb -->~230<!-- /claim --> KB minified, and the gzip and Brotli figures in the table at the top are that output, compressed per file the way a browser fetches it. That's the whole app; any one page loads a subset. The build is non-destructive: it reads your source and writes `dist/`.
+That turns <!-- claim:source-kb -->~395<!-- /claim --> KB of source JS + CSS into <!-- claim:minified-kb -->~250<!-- /claim --> KB minified, and the gzip and Brotli figures in the table at the top are that output, compressed per file the way a browser fetches it. That's the whole app; any one page loads a subset. The build is non-destructive: it reads your source and writes `dist/`.
 
 ---
 
@@ -203,7 +203,7 @@ That turns <!-- claim:source-kb -->~390<!-- /claim --> KB of source JS + CSS int
 - **Testable.** Node tests import the same specifiers the browser resolves, the browser suite runs under the production CSP, and misuse of the public types is pinned so it cannot compile.
 - **Explicit.** `expect` turns a response-type assumption into an assertion. `state.define()` is the one place a key's persistence is decided. Where tokens persist is an option you pass, and what it does and doesn't protect is written down.
 
-The rules the runtime keeps (component lifecycle, state and router guarantees, accessibility, the browser floor, versioning) are written down in [docs/contracts.md](docs/contracts.md).
+The rules the runtime keeps (component lifecycle, state and router guarantees, accessibility, the browser floor, versioning) are written down in [docs/contracts.md](docs/contracts.md). What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md), and an agent working here starts at [AGENTS.md](AGENTS.md).
 
 ## 🚫 When NOT to use Axiom
 

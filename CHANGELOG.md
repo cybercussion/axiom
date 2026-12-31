@@ -1,8 +1,15 @@
 # Changelog — Axiom core
 
-What changed in the runtime the fleet copies: `src/core/`, `src/shared/base-component.js`, and the `tools/` that ship with them. Versioning policy: [docs/contracts.md](docs/contracts.md#versioning). Release numbering waits on the fleet's decision to version the core; until then, changes accumulate under **Unreleased**.
+What changed in the runtime the fleet copies: `src/core/`, `src/shared/base-component.js`, and the `tools/` that ship with them. Versioning policy: [docs/contracts.md](docs/contracts.md#versioning). The version is in `core.json`; `node tools/core.js --against <project>` compares a copy.
 
-## Unreleased — the fourth and fifth reviews (2026-12-14)
+## 1.0.0 — 2026-12-31
+
+The first numbered version: the core as it stood, with no code change. It includes everything listed below, which accumulated before the core had numbers.
+
+- **Added:** `core.json` and `tools/core.js`. **Projects that copy the core: take `core.json` with the files.** Without it a copy can only be called different, not behind or edited.
+- **Fixed since the reviews below:** a component removed and re-added while loading reported itself rendered too early, and a module of only comments failed the build.
+
+## Before 1.0.0 — the fourth and fifth reviews (2026-12-14)
 
 Two independent reviews scored what the first three had not — [the scores and the ledger](docs/superpowers/specs/2026-12-14-review-4-ledger.md). Every finding was reproduced before it was fixed, most of them in a real browser, and each fix has a test that failed first.
 
@@ -27,7 +34,7 @@ Two independent reviews scored what the first three had not — [the scores and 
 - **Fixed:** the opt-in service worker deleted every other cache on its origin and could answer from them, and served a stale `axiom-config.js` (still possible for as long as a host's own `max-age` on that file allows; `_headers` allows none). `sw.js` is copied once and then yours: **existing PWAs must take the new template by hand.**
 - **Fixed:** `MANIFEST.toml`'s list of files to copy was missing `auth-redirect.js` and `focus-order.js`. A test keeps it closed under imports.
 
-## Unreleased — the review response (2026-09-10 → 2026-09-11)
+## Before 1.0.0 — the review response (2026-09-10 → 2026-09-11)
 
 Every criticism in the external review, and what happened to it: [the ledger](docs/superpowers/specs/2026-09-11-review-response-design.md).
 
