@@ -227,11 +227,12 @@ export class BaseComponent extends HTMLElement {
       if (this.setup) await this.setup();
       if (this._life !== life) return; // left while setting up: nothing to draw for
       phase = 'render';
+      this._notice?.remove(); // the last visit's failure, if render() keeps its DOM
       this.render();
       phase = 'onRendered';
       if (this.onRendered) await this.onRendered();
     } catch (error) {
-      this._contain(error, phase);
+      this._contain(error, phase, life);
     } finally {
       // Signal to the router that the house is built — or safely condemned. A stale
       // lifecycle (moved while setting up) leaves that to the live one, unless the
@@ -240,20 +241,27 @@ export class BaseComponent extends HTMLElement {
     }
   }
 
-  /** @internal Announce a failure; draw the fallback unless an ancestor took it. */
-  _contain(error, phase) {
+  /**
+   * @internal Announce a failure; draw the fallback unless an ancestor took it. A visit that is
+   * over (the element left, or was moved) is only logged: the page has moved on. After onRendered()
+   * what render() drew stays, under the notice: it may be running (an iframe, a video).
+   */
+  _contain(error, phase, life) {
     const component = this.tagName.toLowerCase();
     log.error(`Axiom Component Error [${component} · ${phase}]`, error);
+    if (this._life !== life) return;
     const handled = !this.dispatchEvent(new CustomEvent('axiom:component-error', {
       bubbles: true, composed: true, cancelable: true,
       detail: { error, phase, component }
     }));
-    if (handled) return;
-    const notice = document.createElement('div');
+    if (handled || this._life !== life) return; // a listener may have moved it
+    const notice = this._notice = document.createElement('div');
     notice.className = 'axiom-component-error';
     notice.setAttribute('role', 'alert');
-    notice.textContent = 'This part of the page failed to load.';
-    this.shadowRoot.replaceChildren(notice);
+    const drawn = phase === 'onRendered';
+    notice.textContent = drawn ? 'Something on this part of the page may not work.' : 'This part of the page failed to load.';
+    if (drawn) this.shadowRoot.prepend(notice);
+    else this.shadowRoot.replaceChildren(notice);
   }
 
   /**

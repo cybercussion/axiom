@@ -80,7 +80,7 @@ Each primitive below lists the same eight things: **inputs · outputs · lifecyc
 | | `this.render()` — draw the shadow DOM | `render()` |
 | | `await this.onRendered()` | `onRendered()` — optional |
 | | `rendered` resolves. **The router awaits it** before moving focus and scroll. | — |
-| fail | A throw in `setup()`, `render()` or `onRendered()` fires `axiom:component-error` — bubbling, composed (it crosses shadow roots), cancelable, `{ error, phase, component }`. Any ancestor is a boundary: `preventDefault()` and the fallback is yours. Unhandled, the component draws a notice (`role="alert"`) inside its own shadow root. `rendered` resolves either way. | listen on any ancestor |
+| fail | A throw in `setup()`, `render()` or `onRendered()` fires `axiom:component-error` — bubbling, composed (it crosses shadow roots), cancelable, `{ error, phase, component }`. Any ancestor is a boundary: `preventDefault()` and the fallback is yours. Unhandled, the component draws a notice (`role="alert"`) inside its own shadow root: in place of its content, or above it when `onRendered()` failed, since what `render()` drew may be running. A failure from a visit that is over (the element left or was moved) is logged only. `rendered` resolves either way. | listen on any ancestor |
 | disconnect | Every `this.subscribe()` subscription and the theme follower are released. | call `super.disconnectedCallback()` if you override it |
 
 Rules:

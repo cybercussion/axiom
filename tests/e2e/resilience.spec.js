@@ -141,6 +141,132 @@ test('a component moved while it sets up is not reported rendered until its new 
   })).toEqual({ gates: 2, early: false, drawn: 'drawn' });
 });
 
+test('a failure in onRendered() keeps what was drawn; one in render() has nothing to keep', async ({ page }) => {
+  await page.goto('/');
+  expect(await page.evaluate(async () => {
+    const { BaseComponent } = await import('@shared/base-component.js');
+    const define = (tag, failing) => customElements.define(tag, class extends BaseComponent {
+      render() {
+        this.shadowRoot.innerHTML = '<iframe title="running"></iframe>';
+        if (failing === 'render') throw new Error('render');
+      }
+      onRendered() { if (failing === 'onRendered') throw new Error('onRendered'); }
+    });
+    const result = {};
+    for (const phase of ['render', 'onRendered']) {
+      define(`fails-in-${phase.toLowerCase()}`, phase);
+      const el = document.createElement(`fails-in-${phase.toLowerCase()}`);
+      document.body.append(el);
+      const frame = el.shadowRoot.querySelector('iframe');
+      await el.rendered;
+      result[phase] = {
+        kept: !!frame && el.shadowRoot.contains(frame),
+        alerts: el.shadowRoot.querySelectorAll('[role="alert"]').length,
+        first: el.shadowRoot.firstElementChild.getAttribute('role')
+      };
+      el.remove();
+    }
+    return result;
+  })).toEqual({
+    render: { kept: false, alerts: 1, first: 'alert' },
+    onRendered: { kept: true, alerts: 1, first: 'alert' }
+  });
+});
+
+test('a new visit clears the last failure notice, even when render() keeps its DOM', async ({ page }) => {
+  await page.goto('/');
+  expect(await page.evaluate(async () => {
+    const { BaseComponent } = await import('@shared/base-component.js');
+    let visits = 0;
+    customElements.define('keeps-its-dom', class extends BaseComponent {
+      render() { if (!this.ref('p', 'p')) this.shadowRoot.append(document.createElement('p')); }
+      onRendered() { visits += 1; if (visits < 3) throw new Error(`visit ${visits}`); }
+    });
+    const el = document.createElement('keeps-its-dom');
+    const notices = [];
+    for (let i = 0; i < 3; i += 1) {
+      document.body.append(el);
+      await new Promise((r) => setTimeout(r, 20));
+      notices.push(el.shadowRoot.querySelectorAll('[role="alert"]').length);
+      el.remove();
+    }
+    return { notices, content: el.shadowRoot.querySelectorAll('p').length };
+  })).toEqual({ notices: [1, 1, 0], content: 1 });
+});
+
+test('a component removed by its failure, or before it, still resolves and draws no notice', async ({ page }) => {
+  await page.goto('/');
+  expect(await page.evaluate(async () => {
+    const { BaseComponent } = await import('@shared/base-component.js');
+    const alerts = (el) => el.shadowRoot.querySelectorAll('[role="alert"]').length;
+    const within = (p) => Promise.race([p.then(() => 'resolved'), new Promise((r) => setTimeout(r, 500, 'hung'))]);
+
+    customElements.define('removed-by-listener', class extends BaseComponent {
+      render() { throw new Error('render'); }
+    });
+    const removed = document.createElement('removed-by-listener');
+    removed.addEventListener('axiom:component-error', () => removed.remove());
+    document.body.append(removed);
+
+    let fail;
+    let events = 0;
+    customElements.define('left-before-failing', class extends BaseComponent {
+      onRendered() { return new Promise((_, reject) => { fail = reject; }); }
+    });
+    const left = document.createElement('left-before-failing');
+    left.addEventListener('axiom:component-error', () => { events += 1; });
+    document.body.append(left);
+    await new Promise((r) => setTimeout(r, 20));
+    left.remove();
+    fail(new Error('late'));
+
+    return { removed: await within(removed.rendered), left: await within(left.rendered), events, alerts: alerts(removed) + alerts(left) };
+  })).toEqual({ removed: 'resolved', left: 'resolved', events: 0, alerts: 0 });
+});
+
+test('a failure from a visit that is over draws nothing over the current one', async ({ page }) => {
+  await page.goto('/');
+  expect(await page.evaluate(async () => {
+    const { BaseComponent } = await import('@shared/base-component.js');
+    const settle = () => new Promise((r) => setTimeout(r, 20));
+    const events = [];
+    document.addEventListener('axiom:component-error', (e) => events.push(e.detail.component));
+
+    // 1. setup() rejects only after the element was moved and its new visit drew.
+    const gates = [];
+    customElements.define('late-setup-failure', class extends BaseComponent {
+      setup() { return new Promise((resolve, reject) => gates.push({ resolve, reject })); }
+      render() { this.shadowRoot.innerHTML = '<p>current</p>'; }
+    });
+    const late = document.createElement('late-setup-failure');
+    document.body.append(late);
+    await settle();
+    document.body.append(late);
+    await settle();
+    gates[1].resolve();
+    await late.rendered;
+    gates[0].reject(new Error('stale'));
+    await settle();
+
+    // 2. A listener remounts the component in answer to its failure. No setup(), so the new visit
+    //    draws before dispatchEvent() returns.
+    let visits = 0;
+    customElements.define('remounted-on-failure', class extends BaseComponent {
+      render() {
+        visits += 1;
+        if (visits === 1) throw new Error('first visit');
+        this.shadowRoot.innerHTML = '<p>second</p>';
+      }
+    });
+    const again = document.createElement('remounted-on-failure');
+    again.addEventListener('axiom:component-error', () => { document.body.append(again); }, { once: true });
+    document.body.append(again);
+    await settle();
+
+    return { late: late.shadowRoot.textContent, again: again.shadowRoot.textContent, visits, events };
+  })).toEqual({ late: 'current', again: 'second', visits: 2, events: ['remounted-on-failure'] });
+});
+
 test('signing in after leaving /login early does not pull you off your page', async ({ page }) => {
   let release;
   const held = new Promise((r) => { release = r; });

@@ -2,6 +2,13 @@
 
 What changed in the runtime the fleet copies: `src/core/`, `src/shared/base-component.js`, and the `tools/` that ship with them. Versioning policy: [docs/contracts.md](docs/contracts.md#versioning). The version is in `core.json`; `node tools/core.js --against <project>` compares a copy.
 
+## 1.1.1 — 2026-12-31
+
+`BaseComponent` only. Both found by a downstream project.
+
+- **Fixed:** a failure in `onRendered()` replaced everything `render()` had drawn, so one late error could end a running iframe or video. The content now stays, with the notice above it.
+- **Fixed:** a failure from a visit that was over drew its notice over the current one: a `setup()` that rejected after its element had moved, or a listener that remounted the component. It is now logged, with no event and no notice.
+
 ## 1.1.0 — 2026-12-31
 
 Development only; production behaves as before.

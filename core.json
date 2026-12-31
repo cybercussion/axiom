@@ -1,6 +1,6 @@
 {
   "name": "axiom-core",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "files": {
     "src/core/announce.js": "57793706e9c9850cfe13f95f3f032f72e826fc604417a7a1eb9abe8c31ef06c8",
     "src/core/auth-redirect.js": "1ed92dd666d631aa0fe71d4378ab29898a89c79e3f96337a101457f7dcf26ae5",
@@ -11,6 +11,6 @@
     "src/core/observe.js": "710eca332ff9b00c1cc4a11475fded20abff20751c86342ef5b203f51af6ccc5",
     "src/core/router.js": "fa26933f31bea095d045811de5065406e77ca8de8f2064b16ac0ce3dd60d0a0c",
     "src/core/state.js": "337a20645ba07d581f81069a059d195cd46c9662d60fddd11e2988503beac320",
-    "src/shared/base-component.js": "a0690cb55b4e16558842f9ccda15ad74841fb05b2025aa37609c8b304ef21edc"
+    "src/shared/base-component.js": "62d5ca6ecb3d19a3aa07101369049465a09cf4861b42c5bc45b8ea5620c0bda8"
   }
 }
