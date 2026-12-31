@@ -18,6 +18,9 @@ prose to interpret. The runtime stays small enough to read in one sitting.
 1. **A machine-readable control contract.** Publish the table in `CONTROLS.md` as a Custom Elements Manifest
    (`custom-elements.json`), and fail the tests when a control and its entry disagree.
    *Done when:* an agent can look up a control's attributes and events without reading its source.
+   *With it:* version the shared files projects also copy (`modal.js`, `motion.js`, `toast-manager.js`, `theme.css`,
+   `tools/create-feature.js`) as a second list in `core.json` with its own version. Additive: `files` and the core's
+   version keep their meaning, so a `core.json` already copied stays valid.
 2. **Escaping by default.** An `html` tagged template that escapes what it interpolates, then Trusted Types in the
    CSP so the browser refuses a raw `innerHTML`. 52 assignments in 38 files move over.
    *Done when:* the production CSP carries `require-trusted-types-for 'script'` and the browser suite passes.
